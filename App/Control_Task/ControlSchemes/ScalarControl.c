@@ -20,8 +20,8 @@ typedef struct {
 } MotionProfile_t;
 
 #define DEFAULT_BENCH_PROFILE { \
-    .target_rpm = 300,          \
-    .ramp_rpm_s = 30            \
+    .target_rpm = 300.0f,          \
+    .ramp_rpm_s = 30.0f            \
 }                               \
 
 static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;  

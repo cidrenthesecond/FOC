@@ -35,7 +35,7 @@ void SetUpMonitoring(void)
     Start_USART_RX_DMA();
 }
 
-void USART2_IRQHandler(void)
+void UART5_IRQHandler(void)
 {
   if (LL_USART_IsActiveFlag_IDLE(CMD_UART) && LL_USART_IsEnabledIT_IDLE(CMD_UART))
     {

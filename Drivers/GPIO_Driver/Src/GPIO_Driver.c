@@ -1,6 +1,7 @@
 #include "bsp.h"
 #include "GPIO_Driver.h"
 #include "stm32h5xx_ll_gpio.h"
+#include "stm32h5xx_ll_exti.h"
 
 
 
@@ -106,4 +107,34 @@ void GPIO_Set_ESTOP_Callback(void (*callback)(void))
 		return;
 
 	ESTOP__Button_Callback = callback;
+}
+
+
+/**
+  * @brief This function handles EXTI Line4 interrupt.
+  */
+void EXTI4_IRQHandler(void)
+{
+  if (LL_EXTI_IsActiveFallingFlag_0_31(LL_EXTI_LINE_4) != RESET)
+  {
+    LL_EXTI_ClearFallingFlag_0_31(LL_EXTI_LINE_4);
+
+	if(Start_Stop_Button_Callback)
+		Start_Stop_Button_Callback();
+  }
+}
+
+/**
+  * @brief This function handles EXTI Line12 interrupt.
+  */
+void EXTI12_IRQHandler(void)
+{
+  if (LL_EXTI_IsActiveFallingFlag_0_31(LL_EXTI_LINE_12) != RESET)
+  {
+    LL_EXTI_ClearFallingFlag_0_31(LL_EXTI_LINE_12);
+
+	if(Error_Fixed_Button_Callback)
+		Error_Fixed_Button_Callback();
+  }
+
 }

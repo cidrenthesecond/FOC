@@ -68,6 +68,8 @@ void Enter_MainStateMachine()
     /* Task reaguje na zdarzenia asynchroniczne */
     qOS_Add_StateMachineTask(&Main_Task,&MainSM,qHigh_Priority,1,qEnabled,NULL);
     LED_Task_Init(&RUN_LED_Task, &RUN_LED_Interface, 1000);
+    GPIO_Set_ErrorFixed_Callback(Main_RequestErrorReset);
+    GPIO_Set_StartStop_Callback(ToggleState);
     // /* Jednorazowe wejście do INIT */
     // qSM_Signal_t initSignal = {.id = QSM_SIGNAL_NONE,.sigData = NULL};  
     // qStateMachine_Run(&MainSM, initSignal);
@@ -175,16 +177,17 @@ qSM_Status_t ERROR_Callback(qSM_Handler_t h)
     return retVal;
 }
 
-// void ToggleState()
-// {
-//     if(CurrentState == &ERROR || mainSM_Status.systemInitalised == 0)
-//         return; 
+void ToggleState()
+{
+    if((CurrentState == &IDLE || CurrentState == &RUN) && mainSM_Status.systemInitalised)
+    {
+        if(CurrentState == &IDLE)
+            RequestNextState(&RUN);
+        else if(CurrentState == &RUN)
+            RequestNextState(&IDLE);
+    }
 
-//     if(CurrentState == &IDLE)
-//         RequestNextState(&RUN);
-//     else if(CurrentState == &RUN)
-//         RequestNextState(&IDLE);
-// }
+}
 
 void Main_RequestErrorReset()
 {
