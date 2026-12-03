@@ -36,4 +36,5 @@ target_link_libraries(ControlSchemes
         Logger
         SystemParameters
         ControlUtility
+        stm32cubemx
 )

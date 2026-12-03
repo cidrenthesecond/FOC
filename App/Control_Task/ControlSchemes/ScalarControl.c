@@ -10,6 +10,8 @@
 #include "stdbool.h"
 #include "SystemParameters.h"
 #include "ControlUtility.h"
+#include "stm32h5xx.h"
+#include <stdio.h>
 
 #define SWITCHING_FREQUENCY 1000.0f
 #define FREQUENCY_TOLERANCE 0.001f
@@ -25,6 +27,8 @@ typedef struct {
 }                               \
 
 static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;  
+
+static uint32_t count;
 
 static WaveGen sin_wave;
 static WaveGen cos_wave;
@@ -101,6 +105,8 @@ void ScalarControl_Task()
     PWM_SetDuty(dutyCycles.duty_a,dutyCycles.duty_b,dutyCycles.duty_c);
 
     periodsSinceLastFrequencyChange++;
+
+    ITM->PORT[2].u32 = (uint32_t)measurements.Currents.Current_A;
 }
 
 static uint8_t TimeoutAnalogFeedback()

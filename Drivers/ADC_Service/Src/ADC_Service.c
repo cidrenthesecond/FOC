@@ -98,15 +98,19 @@ Analog_Feedback_t ADC_GetAnalogFeedback()
 {
   Analog_Feedback_t result;
 
-  uint16_t phase_a_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[PHASE_A_CHANNEL]);
-  uint16_t phase_b_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[PHASE_B_CHANNEL]);
-  uint16_t phase_c_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[PHASE_C_CHANNEL]);
-  uint16_t dcBus_measurement   = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[BUS_VOLTAGE_CHANNEL]);
+  uint16_t dcBus_measurement   = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_1);
+  uint16_t phase_a_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_2); 
+  uint16_t phase_b_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_3);
+  uint16_t phase_c_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_4);
+  
+  ITM->PORT[0].u16 = phase_a_measurement;
 
   phase_a_measurement = MovingAvarage_Filter(Phase_A_Filter, phase_a_measurement);
   phase_b_measurement = MovingAvarage_Filter(Phase_B_Filter, phase_b_measurement);
   phase_c_measurement = MovingAvarage_Filter(Phase_C_Filter, phase_c_measurement);
   dcBus_measurement   = MovingAvarage_Filter(DcBus_Filter, dcBus_measurement);
+
+  ITM->PORT[1].u16 = phase_a_measurement;
 
   result.Currents = ADC_CalculatePhaseCurrents(phase_a_measurement, phase_b_measurement, phase_c_measurement);
   result.DcBus    = ADC_CalculateDcLinkVoltage(dcBus_measurement);
@@ -195,9 +199,9 @@ uint16_t ADC_CalculateNtcVoltage(uint16_t adcMeasurement)
 Phase_Currents_t ADC_CalculatePhaseCurrents(uint16_t ADC_Phase_A, uint16_t ADC_Phase_B, uint16_t ADC_Phase_C)
 {
   Phase_Currents_t result;
-  result.Current_A = ((int32_t)ADC_Phase_A - (int32_t)phase_offsets.a) *3128/1000;
-  result.Current_B = ((int32_t)ADC_Phase_B - (int32_t)phase_offsets.b) *3128/1000;
-  result.Current_C = ((int32_t)ADC_Phase_C - (int32_t)phase_offsets.c) *3128/1000;
+  result.Current_A = ((int32_t)ADC_Phase_A - (int32_t)phase_offsets.a) *2420/1000;
+  result.Current_B = ((int32_t)ADC_Phase_B - (int32_t)phase_offsets.b) *2420/1000;
+  result.Current_C = ((int32_t)ADC_Phase_C - (int32_t)phase_offsets.c) *2420/1000;
   return result;
 }
 
