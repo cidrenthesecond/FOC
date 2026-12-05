@@ -15,4 +15,6 @@ target_link_libraries(Control_Task
     PRIVATE
         PWM_Driver
         ControlSchemes
+        MainSM
+        Logger
 )

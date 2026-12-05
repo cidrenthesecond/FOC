@@ -7,7 +7,6 @@
 #include "PWM_Driver.h"
 #include "qstimers.h"
 #include "Logger.h"
-#include "stdbool.h"
 #include "SystemParameters.h"
 #include "ControlUtility.h"
 #include "PulseCountVelocity_static.h"
@@ -27,7 +26,11 @@ typedef struct {
     .ramp_rpm_s = 30.0f         \
 }                               \
 
-static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;  
+static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
+static MotionProfile_t brakingProfile = {
+    .target_rpm = 0.0f,
+    .ramp_rpm_s = 100.0f
+};
 
 static WaveGen sin_wave;
 static WaveGen cos_wave;
@@ -109,6 +112,21 @@ void ScalarControl_Task()
     ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
     ITM->PORT[1].u32 = (uint32_t)-speedFeedback.velocity;
     ITM->PORT[2].u32 = (uint32_t)speedFeedback.angle;
+}
+
+void ScalarControl_ApplyBrake(bool enabled)
+{
+    MotionProfile_t profileToApply;
+
+    if(enabled) profileToApply = brakingProfile;
+    else        profileToApply = motionProfile;
+
+    CalculateMotionProfileParams(profileToApply, GetDriveParameters(), GetMotorParameters());
+}
+
+bool ScalarControl_IsStopComplete(void)
+{
+    return IsSetPointReached() && setpointFrequency == 0.0f;
 }
 
 static uint8_t TimeoutAnalogFeedback()

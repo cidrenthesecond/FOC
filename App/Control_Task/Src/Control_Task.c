@@ -1,24 +1,29 @@
 #include "Control_Task.h"
 #include "ScalarControl.h"
 #include "PWM_Driver.h"
+#include "MainSM.h"
+#include "Logger.h"
+#include "qstimers.h"
 #include "qtasks.h"
 #include "qkernel.h"
 
 
 const ControlStrategy_t scalar_strategy = {
     .before_launch = ScalarControl_BeforeLaunch,
-    .execute       = ScalarControl_Task
+    .execute       = ScalarControl_Task,
+    .applyBrake    = ScalarControl_ApplyBrake,
+    .stopComplete  = ScalarControl_IsStopComplete
 };
 
 static ControlStrategy_t activeStrategy = {0};
 static void Control_Task_Notify(void);
 
-static uint8_t isActive      = 0;
-static uint8_t isInitialized = 0;
-static uint8_t isStrategySet = 0;
-static qTask_t Control_Task;
-
-
+static uint8_t   isActive      = 0;
+static uint8_t   isInitialized = 0;
+static uint8_t   isStrategySet = 0;
+static uint8_t   isBraking     = 0;
+static qTask_t   Control_Task;
+static qSTimer_t BrakingTimeout;
 
 void Control_TaskInit()
 {
@@ -29,6 +34,7 @@ void Control_TaskInit()
     isInitialized = 1;
     isActive      = 0;
     isStrategySet = 0;
+    isBraking     = 0;
 }
 
 void Control_Before_Launch()
@@ -38,6 +44,8 @@ void Control_Before_Launch()
     
     if(activeStrategy.before_launch != NULL)
         activeStrategy.before_launch();
+
+    isBraking = 0;
 }
 
 void Control_Task_Callback(qEvent_t e)
@@ -49,11 +57,23 @@ void Control_Task_Callback(qEvent_t e)
 
     if(activeStrategy.execute != NULL)
         activeStrategy.execute();
+
+    if(isBraking && activeStrategy.stopComplete())
+    {
+        Main_NotifyStopComplete();
+        isBraking = 0;
+    }
+    // if(isBraking && qSTimer_Expired(&BrakingTimeout))
+    //     Main_RequestIDLE();
 }
 
 void Control_Task_SetStrategy(const ControlStrategy_t *strategy)
 {
-    if(strategy == NULL || strategy->before_launch == NULL || strategy->execute == NULL)
+    if(strategy                == NULL ||
+       strategy->before_launch == NULL || 
+       strategy->execute       == NULL || 
+       strategy->applyBrake    == NULL ||
+       strategy->stopComplete  == NULL)
         return;
 
     activeStrategy = *strategy;
@@ -67,6 +87,27 @@ void Control_Task_SetActive(bool set)
 
     if(set) isActive = 1;
     else    isActive = 0;
+}
+
+void Control_Task_BeginBrake()
+{
+    if(!isInitialized || !isActive || !isStrategySet)
+        return;
+
+
+    isBraking = 1;
+    activeStrategy.applyBrake(true);
+    //arm timeout
+}
+
+void Control_Task_CancelBrake()
+{
+    if(!isInitialized || !isActive || !isStrategySet)
+        return;
+
+    isBraking = 0;
+    activeStrategy.applyBrake(false);
+    //disarm tiemout
 }
 
 static void Control_Task_Notify(void)
