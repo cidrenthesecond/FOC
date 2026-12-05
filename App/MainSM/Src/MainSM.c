@@ -9,6 +9,7 @@
 #include "qkernel.h"
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 #include "App_Init.h"
 #include "qtasks.h"
 
@@ -16,9 +17,9 @@
 #define NEXT_STATE_SCHEDULED ((qSM_SigId_t)(1))
 
 typedef struct {
-    uint8_t systemInitalised : 1;
-    uint8_t miau             : 1;
-    uint8_t reserved         : 6;
+    uint8_t systemInitalised  : 1;
+    uint8_t resumeFromBraking : 1;
+    uint8_t reserved          : 6;
 } MainSM_Status_t;
 
 static MainSM_Status_t mainSM_Status;
@@ -26,9 +27,9 @@ static MainSM_Status_t mainSM_Status;
 static qQueue_t MainSM_SignalQueue;
 static qSM_Signal_t MainSM_SignalStorage[1];
 
-static qTask_t Main_Task;
-static qSM_t MainSM;
-static qSM_State_t INIT, IDLE, RUN, ERROR;
+static qTask_t     Main_Task;
+static qSM_t       MainSM;
+static qSM_State_t INIT, IDLE, RUN, ERROR, BRAKING;
 static qSM_State_t *CurrentState;
 static qSM_State_t *ScheduledState;
 
@@ -36,6 +37,7 @@ qSM_Status_t INIT_Callback(qSM_Handler_t h);
 qSM_Status_t IDLE_Callback(qSM_Handler_t h);
 qSM_Status_t RUN_Callback(qSM_Handler_t h);
 qSM_Status_t ERROR_Callback(qSM_Handler_t h);
+qSM_Status_t BRAKING_Callback(qSM_Handler_t h);
 
 static bool RequestNextState(qSM_State_t *target);
 static void ProccessScheduledState(qSM_Handler_t h);
@@ -57,9 +59,10 @@ void Enter_MainStateMachine()
     qStateMachine_Setup(&MainSM, NULL, &INIT, NULL, NULL);
 
     qStateMachine_StateSubscribe(&MainSM, &IDLE, NULL, IDLE_Callback, NULL, NULL);  
-    qStateMachine_StateSubscribe( &MainSM, &RUN, NULL, RUN_Callback, NULL, NULL);
+    qStateMachine_StateSubscribe(&MainSM, &RUN, NULL, RUN_Callback, NULL, NULL);
     qStateMachine_StateSubscribe(&MainSM, &INIT, NULL, INIT_Callback, NULL, NULL);
     qStateMachine_StateSubscribe(&MainSM, &ERROR, NULL, ERROR_Callback, NULL, NULL);
+    qStateMachine_StateSubscribe(&MainSM, &BRAKING, NULL, BRAKING_Callback, NULL, NULL);
 
     qQueue_Setup( &MainSM_SignalQueue,MainSM_SignalStorage, sizeof(qSM_Signal_t),1);
 
@@ -116,6 +119,11 @@ qSM_Status_t IDLE_Callback(qSM_Handler_t h)
     switch (h->Signal) 
     {
         case QSM_SIGNAL_ENTRY:
+
+            PWM_Stop();
+            Control_Task_SetActive(false);
+            LED_Task_SetActive(&RUN_LED_Task, false, 0);
+
             qTask_Disable(&Main_Task); //now only signals
             NTC_SetActive(true);
             LOG("Entered IDLE State");
@@ -137,23 +145,53 @@ qSM_Status_t RUN_Callback(qSM_Handler_t h)
     switch (h->Signal)
     {
         case QSM_SIGNAL_ENTRY:
+
             LOG("Entered RUN State");
-            LED_Task_SetActive(&RUN_LED_Task,true,ITERATIONS_INDEFINITE);
-            Control_Task_SetActive(true);
-            Control_Before_Launch();
-            PWM_Start();
+            if(mainSM_Status.resumeFromBraking)
+            {
+                Control_Task_CancelBrake();
+                mainSM_Status.resumeFromBraking = 0;
+            }
+            else 
+            {
+                LED_Task_SetActive(&RUN_LED_Task,true,ITERATIONS_INDEFINITE);
+                Control_Task_SetActive(true);
+                Control_Before_Launch();
+                PWM_Start();
+            }
+
             break;
         case NEXT_STATE_SCHEDULED:
             ProccessScheduledState(h);
             retVal = qSM_STATUS_SIGNAL_HANDLED;
             break;
         case QSM_SIGNAL_EXIT:
-            PWM_Stop();
-            Control_Task_SetActive(false);
-            LED_Task_SetActive(&RUN_LED_Task, false, 0);
+            break;
         default:
             break;
     }
+    return retVal;
+}
+
+qSM_Status_t BRAKING_Callback(qSM_Handler_t h)
+{
+    qSM_Status_t retVal = qSM_STATUS_EXIT_SUCCESS;
+
+    switch (h->Signal)
+    {
+        case QSM_SIGNAL_ENTRY:
+            LOG("Entered BRAKING State");
+            Control_Task_BeginBrake();
+            break;
+        case NEXT_STATE_SCHEDULED:
+            ProccessScheduledState(h);
+            retVal = qSM_STATUS_SIGNAL_HANDLED;
+            break;
+
+        default:
+            break;
+    }
+
     return retVal;
 }
 
@@ -178,14 +216,15 @@ qSM_Status_t ERROR_Callback(qSM_Handler_t h)
 
 void ToggleState()
 {
-    if((CurrentState == &IDLE || CurrentState == &RUN) && mainSM_Status.systemInitalised)
-    {
-        if(CurrentState == &IDLE)
-            RequestNextState(&RUN);
-        else if(CurrentState == &RUN)
-            RequestNextState(&IDLE);
-    }
+    if(!mainSM_Status.systemInitalised)
+        return;
 
+    if(CurrentState == &IDLE)
+        RequestNextState(&RUN);
+    else if(CurrentState == &RUN)
+        RequestNextState(&BRAKING);
+    else if(CurrentState == &BRAKING)
+        RequestNextState(&RUN);
 }
 
 void Main_RequestErrorReset()
@@ -197,6 +236,12 @@ void Main_RequestErrorReset()
         RequestNextState(&IDLE);
     else
         RequestNextState(&INIT);
+}
+
+void Main_NotifyStopComplete(void)
+{
+    if (CurrentState == &BRAKING)
+        RequestNextState(&IDLE);
 }
 
 void Main_RequestRUN()
@@ -226,7 +271,10 @@ static bool CanTransitionTo(const qSM_State_t *target)
         return target == &RUN;
 
     if (CurrentState == &RUN)
-        return target == &IDLE;
+        return target == &BRAKING;
+
+    if (CurrentState == &BRAKING)
+        return target == &RUN || target == &IDLE;
 
     if (CurrentState == &ERROR)
     {
@@ -254,6 +302,9 @@ static bool RequestNextState(qSM_State_t *target)
 
         return qFalse;
     }
+
+    if(CurrentState == &BRAKING && target == &RUN)
+        mainSM_Status.resumeFromBraking = 1;
 
     ScheduledState = target;
     qStateMachine_SendSignal(&MainSM, NEXT_STATE_SCHEDULED, NULL, qTrue);
