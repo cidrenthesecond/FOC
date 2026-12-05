@@ -10,6 +10,7 @@
 #include "stdbool.h"
 #include "SystemParameters.h"
 #include "ControlUtility.h"
+#include "PulseCountVelocity_static.h"
 #include "stm32h5xx.h"
 #include <stdio.h>
 
@@ -22,13 +23,11 @@ typedef struct {
 } MotionProfile_t;
 
 #define DEFAULT_BENCH_PROFILE { \
-    .target_rpm = 300.0f,          \
-    .ramp_rpm_s = 30.0f            \
+    .target_rpm = 300.0f,       \
+    .ramp_rpm_s = 30.0f         \
 }                               \
 
 static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;  
-
-static uint32_t count;
 
 static WaveGen sin_wave;
 static WaveGen cos_wave;
@@ -38,8 +37,6 @@ static uint32_t periodsSinceLastFrequencyChange;
 static float    FrequencyStep;            // ramp_rpm_s*poles*periodstochangeFrueqncy/mainsFrequency/switchingFrequency
 static uint32_t periodsToChangeFrequency; // equal to 1 next update now stays as is because its easier to understand
 static float    setpointFrequency = 5.0f; // target_rpm/mainsFrequency //ale slip jeszcze trzeba pamietac i poles silnika
-
-static float switchingFrequency_Cached;
 
 static bool IsSetPointReached();
 static float Absolute_F(float x);
@@ -65,10 +62,13 @@ void ScalarControl_BeforeLaunch()
     WaveGen_SetFrequency(sin_wave, CurrentFrequency, SWITCHING_FREQUENCY);
     WaveGen_SetFrequency(cos_wave, CurrentFrequency, SWITCHING_FREQUENCY);
     ADC_PrepareForControlLoop();
+    Encoder_Start();
 }
 
 void ScalarControl_Task()
 {   
+    Speed_Feedback_t speedFeedback = Encoder_GetFeedback();
+
     float error = setpointFrequency - CurrentFrequency;
 
     if(!IsSetPointReached() && periodsSinceLastFrequencyChange >= periodsToChangeFrequency)
@@ -106,7 +106,9 @@ void ScalarControl_Task()
 
     periodsSinceLastFrequencyChange++;
 
-    ITM->PORT[2].u32 = (uint32_t)measurements.Currents.Current_A;
+    ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
+    ITM->PORT[1].u32 = (uint32_t)-speedFeedback.velocity;
+    ITM->PORT[2].u32 = (uint32_t)speedFeedback.angle;
 }
 
 static uint8_t TimeoutAnalogFeedback()

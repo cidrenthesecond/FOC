@@ -1,5 +1,6 @@
 #include "bsp.h"
 #include "PWM_Driver.h"
+#include "stm32h5xx_ll_gpio.h"
 #include "stm32h5xx_ll_tim.h"
 #include "stm32h5xx_ll_rcc.h"
 #include "Logger.h"
@@ -69,6 +70,7 @@ uint32_t PWM_GetAutoReload()
 
 void PWM_ESTOP()
 {
+    LL_GPIO_ResetOutputPin(ENABLE_DRIVE_PORT, ENABLE_DRIVE_PIN);
     LL_TIM_GenerateEvent_BRK(TIM1);
     LOG("Software error : ESTOP -> Engaged");
 }
@@ -83,6 +85,7 @@ void PWM_ReArm()
     LL_TIM_CC_EnableChannel(PWM_TIMER, LL_TIM_CHANNEL_CH1N);
     LL_TIM_CC_EnableChannel(PWM_TIMER, LL_TIM_CHANNEL_CH2N);
     LL_TIM_CC_EnableChannel(PWM_TIMER, LL_TIM_CHANNEL_CH3N);
+    LL_GPIO_SetOutputPin(ENABLE_DRIVE_PORT, ENABLE_DRIVE_PIN);
     LOG("[PWM] : ARMED");
 }
 

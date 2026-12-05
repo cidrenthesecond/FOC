@@ -121,7 +121,6 @@ qSM_Status_t IDLE_Callback(qSM_Handler_t h)
             LOG("Entered IDLE State");
             break;
         case NEXT_STATE_SCHEDULED:
-            LOG("MainSM: SIG_TOGGLE received in IDLE");
             ProccessScheduledState(h);
             retVal = qSM_STATUS_SIGNAL_HANDLED;
             break;
@@ -139,7 +138,7 @@ qSM_Status_t RUN_Callback(qSM_Handler_t h)
     {
         case QSM_SIGNAL_ENTRY:
             LOG("Entered RUN State");
-            LED_Task_SetActive(&RUN_LED_Task,true,5);
+            LED_Task_SetActive(&RUN_LED_Task,true,ITERATIONS_INDEFINITE);
             Control_Task_SetActive(true);
             Control_Before_Launch();
             PWM_Start();

@@ -102,15 +102,11 @@ Analog_Feedback_t ADC_GetAnalogFeedback()
   uint16_t phase_a_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_2); 
   uint16_t phase_b_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_3);
   uint16_t phase_c_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_4);
-  
-  ITM->PORT[0].u16 = phase_a_measurement;
 
   phase_a_measurement = MovingAvarage_Filter(Phase_A_Filter, phase_a_measurement);
   phase_b_measurement = MovingAvarage_Filter(Phase_B_Filter, phase_b_measurement);
   phase_c_measurement = MovingAvarage_Filter(Phase_C_Filter, phase_c_measurement);
   dcBus_measurement   = MovingAvarage_Filter(DcBus_Filter, dcBus_measurement);
-
-  ITM->PORT[1].u16 = phase_a_measurement;
 
   result.Currents = ADC_CalculatePhaseCurrents(phase_a_measurement, phase_b_measurement, phase_c_measurement);
   result.DcBus    = ADC_CalculateDcLinkVoltage(dcBus_measurement);
