@@ -131,8 +131,6 @@ void Error_Handler(void);
 #define ERROR_ACK_Pin LL_GPIO_PIN_12
 #define ERROR_ACK_GPIO_Port GPIOC
 #define ERROR_ACK_EXTI_IRQn EXTI12_IRQn
-#define Encoder_Index_Pin LL_GPIO_PIN_2
-#define Encoder_Index_GPIO_Port GPIOD
 #define RUN_BTN_Pin LL_GPIO_PIN_4
 #define RUN_BTN_GPIO_Port GPIOB
 #define RUN_BTN_EXTI_IRQn EXTI4_IRQn

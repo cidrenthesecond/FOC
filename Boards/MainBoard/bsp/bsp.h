@@ -18,6 +18,17 @@
 #define ESTOP_LED_GPIO_PIN  (LL_GPIO_PIN_13)
 
 
+
+
+#define LINE_RECEIVER_EN_PORT      (GPIOC)      
+#define LINE_RECEIVER_EN_PIN       (LL_GPIO_PIN_2)      
+#define ENCODER_PWR_SWITCH_EN_PORT (GPIOC)
+#define ENCODER_PWR_SWITCH_EN_PIN  (LL_GPIO_PIN_0)
+#define TRANSLATOR_EN_PORT         (GPIOA)
+#define TRANSLATOR_EN_PIN          (LL_GPIO_PIN_4)
+
+//_____________________MUX_________________________
+
 #define MUX_ENCODER_A_PORT (GPIOC)
 #define MUX_ENCODER_A_PIN  (LL_GPIO_PIN_9)
 #define MUX_ENCODER_B_PORT (GPIOC)
@@ -25,11 +36,9 @@
 #define MUX_ENCODER_0_PORT (GPIOA)
 #define MUX_ENCODER_0_PIN  (LL_GPIO_PIN_12)
 
-#define LINE_RECEIVER_EN_PORT (FAKE_GPIO_PORT)      
-#define LINE_RECEIVER_EN_PIN  (FAKE_GPIO_PIN)      
+//____________________ENCODER_TIMERS________________
 
-#define ENCODER_PWR_SWITCH_EN_PORT (FAKE_GPIO_PORT)
-#define ENCODER_PWR_SWITCH_EN_PIN  (FAKE_GPIO_PIN)
+
 
 //_______________PWM__________________________
 

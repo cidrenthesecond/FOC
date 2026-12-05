@@ -31,6 +31,7 @@
 #include "SysTickWrapper.h"
 #include "qkernel.h"
 #include "MainSM.h"
+#include "GPIO_Driver.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -114,10 +115,9 @@ int main(void)
   MX_UART4_Init();
   /* USER CODE BEGIN 2 */
   SysTick_Init();
-
+  GPIO_Enable_Encoder_PWR();
   qOS_Setup(getSysTick, NULL);
   Enter_MainStateMachine();
-  LL_GPIO_SetOutputPin(Disable_Drive_GPIO_Port, Disable_Drive_Pin);
   /* USER CODE END 2 */
 
   /* Infinite loop */
