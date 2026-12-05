@@ -33,6 +33,9 @@
 
 //_______________PWM__________________________
 
+#define ENABLE_DRIVE_PORT (GPIOA)
+#define ENABLE_DRIVE_PIN  (LL_GPIO_PIN_11)
+
 #define PWM_TIMER (TIM1)
 
 //_____________LOG_UART________________________
