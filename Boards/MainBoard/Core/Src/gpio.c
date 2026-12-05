@@ -50,6 +50,7 @@ void MX_GPIO_Init(void)
   LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOH);
   LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOA);
   LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOB);
+  LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOD);
 
   /**/
   LL_GPIO_ResetOutputPin(GPIOC, ESTOP_LED_Pin|ERROR_LED_Pin|RUN_LED_Pin|Encoder_Pwr_En_Pin
@@ -117,6 +118,9 @@ void MX_GPIO_Init(void)
   LL_EXTI_SetEXTISource(LL_EXTI_EXTI_PORTC, LL_EXTI_EXTI_LINE12);
 
   /**/
+  LL_EXTI_SetEXTISource(LL_EXTI_EXTI_PORTD, LL_EXTI_EXTI_LINE2);
+
+  /**/
   LL_EXTI_SetEXTISource(LL_EXTI_EXTI_PORTB, LL_EXTI_EXTI_LINE4);
 
   /**/
@@ -125,6 +129,14 @@ void MX_GPIO_Init(void)
   EXTI_InitStruct.LineCommand = ENABLE;
   EXTI_InitStruct.Mode = LL_EXTI_MODE_IT;
   EXTI_InitStruct.Trigger = LL_EXTI_TRIGGER_FALLING;
+  LL_EXTI_Init(&EXTI_InitStruct);
+
+  /**/
+  EXTI_InitStruct.Line_0_31 = LL_EXTI_LINE_2;
+  EXTI_InitStruct.Line_32_63 = LL_EXTI_LINE_NONE;
+  EXTI_InitStruct.LineCommand = ENABLE;
+  EXTI_InitStruct.Mode = LL_EXTI_MODE_IT;
+  EXTI_InitStruct.Trigger = LL_EXTI_TRIGGER_RISING;
   LL_EXTI_Init(&EXTI_InitStruct);
 
   /**/
@@ -139,15 +151,23 @@ void MX_GPIO_Init(void)
   LL_GPIO_SetPinPull(ERROR_ACK_GPIO_Port, ERROR_ACK_Pin, LL_GPIO_PULL_NO);
 
   /**/
+  LL_GPIO_SetPinPull(Encoder_index_GPIO_Port, Encoder_index_Pin, LL_GPIO_PULL_NO);
+
+  /**/
   LL_GPIO_SetPinPull(RUN_BTN_GPIO_Port, RUN_BTN_Pin, LL_GPIO_PULL_NO);
 
   /**/
   LL_GPIO_SetPinMode(ERROR_ACK_GPIO_Port, ERROR_ACK_Pin, LL_GPIO_MODE_INPUT);
 
   /**/
+  LL_GPIO_SetPinMode(Encoder_index_GPIO_Port, Encoder_index_Pin, LL_GPIO_MODE_INPUT);
+
+  /**/
   LL_GPIO_SetPinMode(RUN_BTN_GPIO_Port, RUN_BTN_Pin, LL_GPIO_MODE_INPUT);
 
   /* EXTI interrupt init*/
+  NVIC_SetPriority(EXTI2_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),0, 0));
+  NVIC_EnableIRQ(EXTI2_IRQn);
   NVIC_SetPriority(EXTI4_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),0, 0));
   NVIC_EnableIRQ(EXTI4_IRQn);
   NVIC_SetPriority(EXTI12_IRQn, NVIC_EncodePriority(NVIC_GetPriorityGrouping(),0, 0));

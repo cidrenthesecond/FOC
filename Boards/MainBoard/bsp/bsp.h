@@ -36,7 +36,7 @@
 #define MUX_ENCODER_0_PORT (GPIOA)
 #define MUX_ENCODER_0_PIN  (LL_GPIO_PIN_12)
 
-//____________________ENCODER_TIMERS________________
+//____________________ENCODER_________________
 
 #define ENCODER_TIMER (TIM3)
 
