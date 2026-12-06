@@ -135,6 +135,15 @@ void PID_SetKi(PID *this,float _Ki)
     this -> Ki = _Ki;
 }
 
+void PID_SetTs(PID *this,float _Ts)
+{
+    if(_Ts < 0)
+    {
+        return;
+    }
+    this -> Ts = _Ts;
+}
+
 void PID_SetSaturation(PID *this,float _saturation)
 {   
     if(_saturation < 0)

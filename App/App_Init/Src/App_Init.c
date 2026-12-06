@@ -10,6 +10,7 @@
 #include "EmergencyHandler.h"
 #include "NTC_Task.h"
 #include "ScalarControl.h"
+#include "ScalarControlSensored.h"
 #include "Control_Task.h"
 #include "qstimers.h"
 
@@ -24,6 +25,7 @@ typedef enum {
     INIT_RELAY,
     RELAY_CLOSING,
     INIT_SCALAR_CONTROL,
+    INIT_SCALAR_SENSORED,
     INIT_CONTROL_TASK,
     INIT_FINISHED,
     INIT_ERROR
@@ -79,9 +81,16 @@ SystemInitStatus_t System_Init()
             result = ProceedInitialisation();
             break;
 
+        case INIT_SCALAR_SENSORED:
+            ScalarControlSensored_Init();
+            LOG("Scalar sensored init");
+            result = ProceedInitialisation();
+            break;
+
         case INIT_CONTROL_TASK:
             Control_TaskInit();
-            Control_Task_SetStrategy(&scalar_strategy);
+            //Control_Task_SetStrategy(&scalar_strategy);
+            Control_Task_SetStrategy(&scalar_sensored_strategy);
             result = ProceedInitialisation();
             break;
 

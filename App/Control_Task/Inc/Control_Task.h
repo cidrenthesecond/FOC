@@ -14,6 +14,7 @@ typedef struct{
 } ControlStrategy_t;
 
 extern const ControlStrategy_t scalar_strategy;
+extern const ControlStrategy_t scalar_sensored_strategy;
 
 void Control_TaskInit();
 void Control_Before_Launch();

@@ -9,8 +9,12 @@
 #include "PWM_Driver.h"
 #include "ADC_Service.h"
 #include "SpeedFeedback.h"
+#include "PulseCountVelocity_static.h"
+#include <stdint.h>
+#include "stm32h5xx.h"
 
 #define SWITCHING_FREQUENCY 1000
+#define POLE_PAIRS 1.0f
 
 typedef struct {
     float Ki;
@@ -18,19 +22,22 @@ typedef struct {
     float Ts;
 } SpeedRegulator_Params_t;
 
-static int32_t MotorSpeedSetpoint = 3600;//rpm
+static int32_t MotorSpeedSetpoint = 360;//rpm
 
 
 static PID*                                   speedRegulator;
-static SpeedRegulator_Params_t speedRegulator_Params;
+static SpeedRegulator_Params_t speedRegulator_Params = {
+    .Ki = 1.0f,//1.0f,
+    .Kp = 1.0f,
+    .Ts = 1.0f/(float)SWITCHING_FREQUENCY
+};
 // filtr predkosci
 
 static WaveGen sinWave;
 static WaveGen cosWave;
+static int32_t lastRPM;
 
-static Speed_Feedback_Strategy_t speedMeasurementStrategy;
-
-static float             Absolute_F(float x);
+static float Absolute_F(float x);
 
 void ScalarControlSensored_Init()
 {
@@ -40,48 +47,69 @@ void ScalarControlSensored_Init()
     WaveGen_SetFrequency(cosWave, 0.0f, SWITCHING_FREQUENCY);
     ScalarProfile_Init(230.0f, 0.0f, 50.0f,  0.0f);
 
+    speedRegulator = PID_Create();
     PID_Init(speedRegulator);
     PID_SetKp(speedRegulator, speedRegulator_Params.Kp);
     PID_SetKi(speedRegulator, speedRegulator_Params.Ki);
-    //PID_SetTs
-    //PID_SetSaturation(PID *this, float _saturation)
+    PID_SetTs(speedRegulator, speedRegulator_Params.Ts);
+    PID_SetSaturation(speedRegulator, 160.0f*2.5f);
 
-    //speedMeasurementStrategy = cos
     ADC_PrepareForControlLoop();
 }
 
 void ScalarControlSensored_BeforeLaunch()
 {   
     PID_Reset(speedRegulator);
-    speedMeasurementStrategy.begin();
-    //PID_SetTs
+    Encoder_Start();
+    //PID_parameters attach
+    PID_Reset(speedRegulator);
     WaveGen_Reset(sinWave);
     WaveGen_Reset(cosWave);
     ADC_PrepareForControlLoop();
+    MotorSpeedSetpoint = 150;
 }
 
 void ScalarControlSensored_Task()
 {
-    Speed_Feedback_t feedback = speedMeasurementStrategy.getFeedback();
+    Speed_Feedback_t feedback = Encoder_GetFeedback();
 
-    int32_t error = feedback.velocity - MotorSpeedSetpoint;
+    int32_t error = MotorSpeedSetpoint - (-feedback.velocity);
     float slip    = PID_Compute(speedRegulator, (float)error);
 
     float command          = slip + (float)MotorSpeedSetpoint;
-    float frequencySet     = 50.0f/command;
-    float voltageMagnitude = ScalarProfile_GetVoltage(Absolute_F(frequencySet));//convert rpm to hz // does pole number have difference here
+    float frequencySet     = (command * POLE_PAIRS)/60.0f;//RPM to hz
+    float voltageMagnitude = ScalarProfile_GetVoltage(Absolute_F(frequencySet));
     WaveGen_SetFrequency(sinWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
     WaveGen_SetFrequency(cosWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
 
     VoltageVector_t vector = GetVoltageVector(WaveGen_Get(sinWave),WaveGen_Get(cosWave),voltageMagnitude);
     Analog_Feedback_t measurements = ADC_GetAnalogFeedback();
 
-    Duty_t duty = SVPWM(vector.alpha, vector.beta, (float)measurements.DcBus/1000.0f);
+    Duty_t duty = SPWM(vector.alpha, vector.beta, (float)measurements.DcBus/1000.0f);
 
     if(frequencySet < 0)
         duty = SwapPhases(duty);
 
     PWM_SetDuty(duty.duty_a, duty.duty_b, duty.duty_c);
+
+    lastRPM = feedback.velocity;
+
+    ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
+    ITM->PORT[1].u32 = (uint32_t)-feedback.velocity;
+    ITM->PORT[2].u32 = (uint32_t)feedback.angle;
+}
+
+void ScalarControlSensored_ApplyBrake(bool enabled)
+{
+    if(enabled)
+        MotorSpeedSetpoint = 0;
+    else
+        MotorSpeedSetpoint = 150;
+}
+
+bool ScalarControlSensored_IsBrakingComplete()
+{
+    return MotorSpeedSetpoint == 0.0f && lastRPM == 0;
 }
 
 static float Absolute_F(float x)

@@ -15,7 +15,7 @@ target_link_libraries(ControlUtility
 
 add_library(ControlSchemes STATIC
     ScalarControl.c
-    #ScalarControlSensored.c
+    ScalarControlSensored.c
 )
 
 target_include_directories(ControlSchemes 

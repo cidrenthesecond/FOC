@@ -1,5 +1,6 @@
 #include "Control_Task.h"
 #include "ScalarControl.h"
+#include "ScalarControlSensored.h"
 #include "PWM_Driver.h"
 #include "MainSM.h"
 #include "Logger.h"
@@ -13,6 +14,13 @@ const ControlStrategy_t scalar_strategy = {
     .execute       = ScalarControl_Task,
     .applyBrake    = ScalarControl_ApplyBrake,
     .stopComplete  = ScalarControl_IsStopComplete
+};
+
+const ControlStrategy_t scalar_sensored_strategy = {
+    .before_launch = ScalarControlSensored_BeforeLaunch,
+    .execute       = ScalarControlSensored_Task,
+    .applyBrake    = ScalarControlSensored_ApplyBrake,
+    .stopComplete  = ScalarControlSensored_IsBrakingComplete
 };
 
 static ControlStrategy_t activeStrategy = {0};
