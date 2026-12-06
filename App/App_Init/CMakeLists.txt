@@ -17,7 +17,7 @@ target_link_libraries(App_init
         ADC_Service
         FPU
         Relay
-        EmergencyHandler
+        ErrorHandler
         NTC_Task
         ControlSchemes
         Control_Task

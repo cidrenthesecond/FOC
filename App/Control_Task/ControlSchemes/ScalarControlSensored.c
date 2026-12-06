@@ -52,7 +52,7 @@ void ScalarControlSensored_Init()
     PID_SetKp(speedRegulator, speedRegulator_Params.Kp);
     PID_SetKi(speedRegulator, speedRegulator_Params.Ki);
     PID_SetTs(speedRegulator, speedRegulator_Params.Ts);
-    PID_SetSaturation(speedRegulator, 160.0f*2.5f);
+    //PID_SetSaturation(speedRegulator, 160.0f*2.5f);
 
     ADC_PrepareForControlLoop();
 }
@@ -83,6 +83,9 @@ void ScalarControlSensored_Task()
     WaveGen_SetFrequency(cosWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
 
     VoltageVector_t vector = GetVoltageVector(WaveGen_Get(sinWave),WaveGen_Get(cosWave),voltageMagnitude);
+
+    while(!ADC_IsFeedbackReady())
+        ;
     Analog_Feedback_t measurements = ADC_GetAnalogFeedback();
 
     Duty_t duty = SPWM(vector.alpha, vector.beta, (float)measurements.DcBus/1000.0f);
@@ -94,9 +97,9 @@ void ScalarControlSensored_Task()
 
     lastRPM = feedback.velocity;
 
-    ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
-    ITM->PORT[1].u32 = (uint32_t)-feedback.velocity;
-    ITM->PORT[2].u32 = (uint32_t)feedback.angle;
+    // ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
+    // ITM->PORT[1].u32 = (uint32_t)-feedback.velocity;
+    // ITM->PORT[2].u32 = (uint32_t)feedback.angle;
 }
 
 void ScalarControlSensored_ApplyBrake(bool enabled)

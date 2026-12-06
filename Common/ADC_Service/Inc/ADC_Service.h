@@ -32,6 +32,8 @@ typedef struct {
     uint32_t         DcBus;
 } Analog_Feedback_t;
 
+typedef void (*ADC_OCP_Callback)(int32_t currentA, int32_t currentB, int32_t currentC);
+
 ADC_Status_t ADC_Init();
 
 void              ADC_PrepareForControlLoop();
@@ -52,7 +54,7 @@ Phase_Currents_t  ADC_GetPhaseCurrents();
 Phase_Currents_t  ADC_CalculatePhaseCurrents(uint16_t ADC_Phase_A, uint16_t ADC_Phase_B, uint16_t ADC_Phase_C);
 
 void ADC_Set_OCP_Threshold(uint16_t thresholdCurrent_ma);
-void ADC_Set_OCP_ISR(void (*isr)(void));
+void ADC_Set_OCP_ISR(ADC_OCP_Callback callback);
 
 void ADC_Set_EOC_Callback(void (*callback)(void));
 

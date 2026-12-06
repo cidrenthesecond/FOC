@@ -109,9 +109,9 @@ void ScalarControl_Task()
 
     periodsSinceLastFrequencyChange++;
 
-    // ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
-    // ITM->PORT[1].u32 = (uint32_t)-speedFeedback.velocity;
-    // ITM->PORT[2].u32 = (uint32_t)speedFeedback.angle;
+    ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
+    ITM->PORT[1].u32 = (uint32_t)-speedFeedback.velocity;
+    ITM->PORT[2].u32 = (uint32_t)speedFeedback.angle;
 }
 
 void ScalarControl_ApplyBrake(bool enabled)

@@ -7,7 +7,7 @@
 #include"ADC_Service.h"
 #include"FPU.h"
 #include "Relay.h"
-#include "EmergencyHandler.h"
+#include "ErrorHandler.h"
 #include "NTC_Task.h"
 #include "ScalarControl.h"
 #include "ScalarControlSensored.h"
@@ -20,7 +20,6 @@ typedef enum {
     INIT_PWM,
     INIT_CMD,
     INIT_NTC,
-    INIT_EMERGENCY,
     INIT_ADC,
     INIT_RELAY,
     RELAY_CLOSING,
@@ -94,19 +93,17 @@ SystemInitStatus_t System_Init()
             result = ProceedInitialisation();
             break;
 
-        case INIT_EMERGENCY:
-            EmergencyHandler_Init();
-            LOG("Emergency handler init");
-            result = ProceedInitialisation();
-            break;
-
         case INIT_ADC:
             if(ADC_Init() == ADC_FAIL)
             {
                 LOG("ADC Init Failed");
+                ErrorDetails_t details = {0};
+                Error_Report(ERROR_ADC_INIT, &details);
                 result = INIT_FAIL;
                 break;
             }
+            // ErrorHandler_AttachOCP();
+            // ADC_Set_OCP_Threshold(1500);
                 
             LOG("[ADC] : Init");
             result = ProceedInitialisation();
@@ -119,8 +116,10 @@ SystemInitStatus_t System_Init()
             result = ProceedInitialisation();
             break;
 
-        case RELAY_CLOSING:
-            Relay_SetThreshold(8000);
+        case RELAY_CLOSING: 
+        {
+            uint32_t threshold_mv = 60000;//8000;
+            Relay_SetThreshold(threshold_mv);
 
             qSTimer_t timeout = QSTIMER_INITIALIZER;
             qSTimer_Set(&timeout, 100);
@@ -138,11 +137,16 @@ SystemInitStatus_t System_Init()
             {
                 LOG("Relay : Error");
                 LOG("Relay : DC link voltage below threshold");
+
+                ErrorDetails_t details;
+                details.relay.measured_mV  = ADC_CalculateDcLinkVoltage(ADC_ReadSingleChannelRaw(BUS_VOLTAGE_CHANNEL));
+                details.relay.threshold_mV = threshold_mv;
+                Error_Report(ERROR_RELAY_INIT, &details);
                 result = INIT_FAIL;
             }
 
             break;
-            
+        }
         default:
             LOG("ERROR : init entered case out of bounds");
             break;

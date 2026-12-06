@@ -41,7 +41,7 @@ static MovingAvarage Phase_A_Filter;
 static MovingAvarage Phase_B_Filter;
 static MovingAvarage Phase_C_Filter;
 
-static void (*OverCurrentInterruptCallback)(void);
+static ADC_OCP_Callback OverCurrentInterruptCallback;
 static void (*AsyncConverionDoneCallback)(void);
 
 static void ADC_Calibrate();
@@ -87,6 +87,12 @@ void ADC_PrepareForControlLoop()
   MovingAvarage_Reset(Phase_B_Filter);
   MovingAvarage_Reset(Phase_C_Filter);
   LL_ADC_EnableIT_JEOS(ADC_USED);
+  ADC_Status &= ~FLAG_FEEDBACK_DATA_READY;
+  LL_ADC_ClearFlag_JEOS(ADC_USED);
+  // LL_ADC_INJ_SetTriggerSource(ADC_USED, LL_ADC_INJ_TRIG_EXT_TIM1_TRGO);
+  // LL_ADC_Enable(ADC_USED);
+  LL_ADC_EnableIT_AWD2(ADC_USED);
+  // LL_ADC_INJ_StartConversion(ADC_USED);
 }
 
 uint32_t ADC_IsFeedbackReady()
@@ -103,10 +109,15 @@ Analog_Feedback_t ADC_GetAnalogFeedback()
   uint16_t phase_b_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_3);
   uint16_t phase_c_measurement = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_4);
 
+  ITM->PORT[0].u16 = phase_a_measurement;
+  ITM->PORT[2].u16 = dcBus_measurement;
+
   phase_a_measurement = MovingAvarage_Filter(Phase_A_Filter, phase_a_measurement);
   phase_b_measurement = MovingAvarage_Filter(Phase_B_Filter, phase_b_measurement);
   phase_c_measurement = MovingAvarage_Filter(Phase_C_Filter, phase_c_measurement);
   dcBus_measurement   = MovingAvarage_Filter(DcBus_Filter, dcBus_measurement);
+
+  ITM->PORT[1].u16 = phase_a_measurement;
 
   result.Currents = ADC_CalculatePhaseCurrents(phase_a_measurement, phase_b_measurement, phase_c_measurement);
   result.DcBus    = ADC_CalculateDcLinkVoltage(dcBus_measurement);
@@ -289,7 +300,7 @@ void ADC_Set_OCP_Threshold(uint16_t thresholdCurrent_ma)
   if(ADC_Status & ~FLAG_ADC_OFFSETS_CALIBRATED)
     return;
 
-  uint16_t thresholdOffset = thresholdCurrent_ma*1000/3128;
+  uint16_t thresholdOffset = thresholdCurrent_ma*1000/2420;//3128;
   uint16_t midpointAvgg    = (phase_offsets.a+phase_offsets.b+phase_offsets.c)/3;
   uint16_t thresholdHigh   = midpointAvgg + thresholdOffset;
   uint16_t thresholdLow    = midpointAvgg - thresholdOffset;
@@ -297,12 +308,12 @@ void ADC_Set_OCP_Threshold(uint16_t thresholdCurrent_ma)
   LL_ADC_ConfigAnalogWDThresholds(ADC_USED, LL_ADC_AWD2, (thresholdHigh>>4), (thresholdLow>>4));
 }
 
-void ADC_Set_OCP_ISR(void (*isr)(void))
+void ADC_Set_OCP_ISR(ADC_OCP_Callback callback)
 {
-  if(isr == NULL)
+  if(callback == NULL)
     return;
 
-  OverCurrentInterruptCallback = isr;
+  OverCurrentInterruptCallback = callback;
 }
 
 void ADC_Set_EOC_Callback(void (*callback)(void))
@@ -313,19 +324,15 @@ void ADC_Set_EOC_Callback(void (*callback)(void))
   AsyncConverionDoneCallback = callback;
 }
 
-static void LogOverCurrentReason()
+static Phase_Currents_t ADC_ReadOcpCurrents()
 {
   uint16_t phase_a, phase_b, phase_c;
 
-  phase_a = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[PHASE_A_CHANNEL]);
-  phase_b = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[PHASE_B_CHANNEL]);
-  phase_c = LL_ADC_INJ_ReadConversionData12(ADC_USED, adc_channel_map[PHASE_C_CHANNEL]);
+  phase_a = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_2);
+  phase_b = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_3);
+  phase_c = LL_ADC_INJ_ReadConversionData12(ADC_USED, LL_ADC_INJ_RANK_4);
 
-  Phase_Currents_t currents = ADC_CalculatePhaseCurrents(phase_a, phase_b, phase_c);
-
-  char log[128];
-  sprintf(log,"OCP : Trigger : %ld : %ld : %ld : ma", currents.Current_A, currents.Current_B, currents.Current_C);
-  LOG(log);
+  return ADC_CalculatePhaseCurrents(phase_a, phase_b, phase_c);
 }
 
 /**
@@ -335,11 +342,14 @@ void ADC1_IRQHandler(void)
 {
   if(LL_ADC_IsActiveFlag_AWD2(ADC_USED))
   {
+    Phase_Currents_t c = ADC_ReadOcpCurrents();
+
     if(OverCurrentInterruptCallback != NULL)
-      OverCurrentInterruptCallback();
+      OverCurrentInterruptCallback(c.Current_A,c.Current_B,c.Current_C);
     
-    LogOverCurrentReason();
     LL_ADC_ClearFlag_AWD2(ADC_USED);
+
+    LL_ADC_DisableIT_AWD2(ADC_USED);
   }
   if(LL_ADC_IsActiveFlag_EOC(ADC_USED))
   {

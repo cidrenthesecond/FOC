@@ -5,11 +5,11 @@
 #include "Control_Task.h"
 #include "LED_Task.h"
 #include "GPIO_Driver.h"
+#include "ErrorHandler.h"
 #include "qfsm.h"
 #include "qkernel.h"
 #include <stdbool.h>
 #include <stdio.h>
-#include <string.h>
 #include "App_Init.h"
 #include "qtasks.h"
 
@@ -70,9 +70,15 @@ void Enter_MainStateMachine()
     
     /* Task reaguje na zdarzenia asynchroniczne */
     qOS_Add_StateMachineTask(&Main_Task,&MainSM,qHigh_Priority,1,qEnabled,NULL);
+
+    ErrorHandler_Init();
+    ErrorHandler_SetErrorNotify(Main_RequestERROR);
+    GPIO_Set_ErrorFixed_Callback(ErrorHandler_NotifyErrorClear);
+
     LED_Task_Init(&RUN_LED_Task, &RUN_LED_Interface, 1000);
-    GPIO_Set_ErrorFixed_Callback(Main_RequestErrorReset);
+    //GPIO_Set_ErrorFixed_Callback(Main_RequestErrorReset);
     GPIO_Set_StartStop_Callback(ToggleState);
+    ErrorHandler_SetOnErrorsClearedCallback(Main_RequestErrorReset);
     // /* Jednorazowe wejście do INIT */
     // qSM_Signal_t initSignal = {.id = QSM_SIGNAL_NONE,.sigData = NULL};  
     // qStateMachine_Run(&MainSM, initSignal);
@@ -154,6 +160,7 @@ qSM_Status_t RUN_Callback(qSM_Handler_t h)
             }
             else 
             {
+                PWM_ReArm();
                 LED_Task_SetActive(&RUN_LED_Task,true,ITERATIONS_INDEFINITE);
                 Control_Task_SetActive(true);
                 Control_Before_Launch();
@@ -201,6 +208,8 @@ qSM_Status_t ERROR_Callback(qSM_Handler_t h)
     switch (h->Signal)
     {
         case QSM_SIGNAL_ENTRY:
+            PWM_Stop();
+            Control_Task_SetActive(false);
             LED_Task_SetActive(&RUN_LED_Task, false, 0);
             LOG("Entered ERROR");
             break;
@@ -296,6 +305,7 @@ static bool RequestNextState(qSM_State_t *target)
         /* Let ERROR replace a pending request; its signal is already queued. */
         if (target == &ERROR && ScheduledState != &ERROR)
         {
+            mainSM_Status.resumeFromBraking = 0;
             ScheduledState = target;
             return qTrue;
         }
