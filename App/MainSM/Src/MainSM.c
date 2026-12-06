@@ -123,10 +123,10 @@ qSM_Status_t IDLE_Callback(qSM_Handler_t h)
             PWM_Stop();
             Control_Task_SetActive(false);
             LED_Task_SetActive(&RUN_LED_Task, false, 0);
-
             qTask_Disable(&Main_Task); //now only signals
             NTC_SetActive(true);
             LOG("Entered IDLE State");
+            mainSM_Status.resumeFromBraking = 0;
             break;
         case NEXT_STATE_SCHEDULED:
             ProccessScheduledState(h);
@@ -157,6 +157,7 @@ qSM_Status_t RUN_Callback(qSM_Handler_t h)
                 LED_Task_SetActive(&RUN_LED_Task,true,ITERATIONS_INDEFINITE);
                 Control_Task_SetActive(true);
                 Control_Before_Launch();
+                PWM_ReArm();
                 PWM_Start();
             }
 
@@ -296,6 +297,7 @@ static bool RequestNextState(qSM_State_t *target)
         /* Let ERROR replace a pending request; its signal is already queued. */
         if (target == &ERROR && ScheduledState != &ERROR)
         {
+            mainSM_Status.resumeFromBraking = 0;
             ScheduledState = target;
             return qTrue;
         }

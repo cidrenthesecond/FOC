@@ -86,6 +86,10 @@ void ADC_PrepareForControlLoop()
   MovingAvarage_Reset(Phase_A_Filter);
   MovingAvarage_Reset(Phase_B_Filter);
   MovingAvarage_Reset(Phase_C_Filter);
+
+  ADC_Status &= ~FLAG_FEEDBACK_DATA_READY;
+
+  LL_ADC_ClearFlag_JEOS(ADC_USED);
   LL_ADC_EnableIT_JEOS(ADC_USED);
 }
 
@@ -331,6 +335,7 @@ static void LogOverCurrentReason()
 /**
   * @brief This function handles ADC_USED global interrupt.
   */
+
 void ADC1_IRQHandler(void)
 {
   if(LL_ADC_IsActiveFlag_AWD2(ADC_USED))

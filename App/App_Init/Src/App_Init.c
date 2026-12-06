@@ -89,8 +89,8 @@ SystemInitStatus_t System_Init()
 
         case INIT_CONTROL_TASK:
             Control_TaskInit();
-            //Control_Task_SetStrategy(&scalar_strategy);
-            Control_Task_SetStrategy(&scalar_sensored_strategy);
+            Control_Task_SetStrategy(&scalar_strategy);
+            //Control_Task_SetStrategy(&scalar_sensored_strategy);
             result = ProceedInitialisation();
             break;
 
