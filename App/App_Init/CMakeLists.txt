@@ -22,4 +22,5 @@ target_link_libraries(App_init
         ControlSchemes
         Control_Task
         PWM_Schemes
+        LogResetReason
 )

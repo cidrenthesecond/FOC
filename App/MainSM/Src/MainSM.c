@@ -212,11 +212,15 @@ qSM_Status_t ERROR_Callback(qSM_Handler_t h)
             PWM_Stop();
             Control_Task_SetActive(false);
             LED_Task_SetActive(&RUN_LED_Task, false, 0);
+            GPIO_Error_LED_TurnOn();
             LOG("Entered ERROR");
             break;
         case NEXT_STATE_SCHEDULED:
             ProccessScheduledState(h);
             retVal = qSM_STATUS_SIGNAL_HANDLED;
+            break;
+        case QSM_SIGNAL_EXIT:
+            GPIO_Error_LED_TurnOff();
             break;
         default:
             break;

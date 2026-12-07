@@ -6,7 +6,7 @@
 typedef enum {
     ERROR_ADC_INIT,
     ERROR_RELAY_INIT,
-    ERROR_NTC_OUT_OF_RANGE,
+    ERROR_EXTREME_TEMP,
     ERROR_OVERCURRENT,
     ERROR_COUNT
 } ErrorCode_t;
@@ -18,9 +18,9 @@ typedef union {
     } relay;
 
     struct {
-        int32_t temperature_mC;
-        int32_t min_mC;
-        int32_t max_mC;
+        int16_t temperature_mC;
+        int16_t min_mC;
+        int16_t max_mC;
     } ntc;
 
     struct {

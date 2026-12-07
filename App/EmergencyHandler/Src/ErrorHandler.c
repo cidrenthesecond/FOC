@@ -100,7 +100,7 @@ static bool ProccessAck(void)
                 latchedErrorMask &= ~bit;
                 clearedBitsMask  |= bit;
                 break;
-            case ERROR_NTC_OUT_OF_RANGE:
+            case ERROR_EXTREME_TEMP:
                 //if success clear bit if not stop and return false
                 break;
             case ERROR_OVERCURRENT:
@@ -171,7 +171,7 @@ static void Error_LogEvent(ErrorCode_t code, const ErrorDetails_t *details)
             sprintf(log, "Relay : %lumV : %lumV", details->relay.measured_mV,details->relay.threshold_mV);
             LOG(log);
             break;
-        case ERROR_NTC_OUT_OF_RANGE:
+        case ERROR_EXTREME_TEMP:
             sprintf(log,"NTC : Err : Ht Temp %ld mC",details->ntc.temperature_mC);
             LOG(log);
             break;

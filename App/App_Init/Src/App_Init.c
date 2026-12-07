@@ -13,6 +13,7 @@
 #include "ScalarControlSensored.h"
 #include "Control_Task.h"
 #include "qstimers.h"
+#include "LogResetReason.h"
 
 typedef enum {
     INIT_LOGGER,
@@ -46,6 +47,7 @@ SystemInitStatus_t System_Init()
             LogTransport_Init();
             LOG_Init(Send_USART_DMA_LL, 10);
             LOG("[LOG] : Init");
+            LOG_ResetReason();
             result = ProceedInitialisation();
             break;
         
@@ -102,8 +104,8 @@ SystemInitStatus_t System_Init()
                 result = INIT_FAIL;
                 break;
             }
-            // ErrorHandler_AttachOCP();
-            // ADC_Set_OCP_Threshold(1500);
+            ErrorHandler_AttachOCP();
+            ADC_Set_OCP_Threshold(2000);
                 
             LOG("[ADC] : Init");
             result = ProceedInitialisation();

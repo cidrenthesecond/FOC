@@ -71,6 +71,7 @@ void ScalarControlSensored_BeforeLaunch()
 
 void ScalarControlSensored_Task()
 {
+
     Speed_Feedback_t feedback = Encoder_GetFeedback();
 
     int32_t error = MotorSpeedSetpoint - (-feedback.velocity);
@@ -89,7 +90,7 @@ void ScalarControlSensored_Task()
 
     Analog_Feedback_t measurements = ADC_GetAnalogFeedback();
 
-    Duty_t duty = SPWM(vector.alpha, vector.beta, (float)measurements.DcBus/1000.0f);
+    Duty_t duty = SVPWM(vector.alpha, vector.beta, (float)measurements.DcBus/1000.0f);
 
     if(frequencySet < 0)
         duty = SwapPhases(duty);
@@ -98,9 +99,9 @@ void ScalarControlSensored_Task()
 
     lastRPM = feedback.velocity;
 
-    // ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
-    // ITM->PORT[1].u32 = (uint32_t)-feedback.velocity;
-    // ITM->PORT[2].u32 = (uint32_t)feedback.angle;
+    ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
+    ITM->PORT[1].u32 = (uint32_t)-feedback.velocity;
+    ITM->PORT[2].u32 = (uint32_t)feedback.angle;
 }
 
 void ScalarControlSensored_ApplyBrake(bool enabled)
