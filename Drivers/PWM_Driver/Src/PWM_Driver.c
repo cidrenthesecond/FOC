@@ -20,6 +20,9 @@ void PWM_RegisterCallback(void (*callback)(void))
 
 void PWM_Start()
 {
+  LL_TIM_SetRepetitionCounter(TIM1, 1);
+  LL_TIM_SetCounter(PWM_TIMER, 0);
+  LL_TIM_GenerateEvent_UPDATE(TIM1);
   LL_TIM_ClearFlag_UPDATE(TIM1);
   LL_TIM_EnableIT_UPDATE(TIM1);
   LL_TIM_EnableCounter(PWM_TIMER);
@@ -28,7 +31,6 @@ void PWM_Start()
 void PWM_Stop()
 {
     LL_TIM_DisableCounter(PWM_TIMER);
-    LL_TIM_SetCounter(PWM_TIMER, 0);
     PWM_SetCaptureCompare(0, 0, 0);
 }
 

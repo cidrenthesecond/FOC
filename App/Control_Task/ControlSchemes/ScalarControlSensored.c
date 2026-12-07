@@ -86,6 +86,7 @@ void ScalarControlSensored_Task()
 
     while(!ADC_IsFeedbackReady())
         ;
+
     Analog_Feedback_t measurements = ADC_GetAnalogFeedback();
 
     Duty_t duty = SPWM(vector.alpha, vector.beta, (float)measurements.DcBus/1000.0f);
