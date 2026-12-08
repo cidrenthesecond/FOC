@@ -17,6 +17,7 @@ extern "C" {
 #include "SpeedFeedback.h"
 
 void             Encoder_Start();
+void Encoder_AssignZero();
 Speed_Feedback_t Encoder_GetFeedback();
 void             Encoder_Stop();
 
