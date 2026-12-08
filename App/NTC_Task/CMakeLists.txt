@@ -14,4 +14,5 @@ target_link_libraries(NTC_Task
         Thermistor
         Logger
         ADC_Interface
+        ErrorHandler
 )
