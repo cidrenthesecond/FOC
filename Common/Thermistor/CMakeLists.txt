@@ -8,8 +8,3 @@ target_include_directories(Thermistor
     PRIVATE
         Src
 )
-
-target_link_libraries(Thermistor
-    PRIVATE
-        ADC_Interface
-)

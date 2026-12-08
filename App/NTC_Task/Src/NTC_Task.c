@@ -41,8 +41,9 @@ void NTC_TaskCallback(qEvent_t e)
         isMeasurementPending = 1;
         return;
     }
-        
-    int16_t HeatSinkTemp_mC = Thermistor_GetHeatsinkTemp();
+    
+    uint16_t ntcVoltage = ADC_GetNtcVoltage();
+    int16_t HeatSinkTemp_mC = Thermistor_GetHeatsinkTemp(ntcVoltage);
     isMeasurementPending    = 0;
 
     if(HeatSinkTemp_mC < minTemp_mC || HeatSinkTemp_mC > maxTemp_mC)

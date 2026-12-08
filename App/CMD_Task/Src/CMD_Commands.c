@@ -79,7 +79,9 @@ void ADC_Measure(int argc, char *argv[])
 void NTC_Measure(int argc, char *argv[])
 {
     (void)argc,(void)argv;
-    int16_t Temp = Thermistor_GetHeatsinkTemp();
+    uint16_t adcMeasurement = ADC_ReadSingleChannelRaw(NTC_VOLTAGE_CHANNEL);
+    uint16_t voltage        = ADC_CalculateNtcVoltage(adcMeasurement);
+    int16_t Temp = Thermistor_GetHeatsinkTemp(voltage);
 
     char message[32];
     sprintf(message, "[NTC] : HT Temp : %d mC",Temp);
