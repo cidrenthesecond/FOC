@@ -74,7 +74,6 @@ void PWM_ESTOP()
 {
     LL_GPIO_ResetOutputPin(ENABLE_DRIVE_PORT, ENABLE_DRIVE_PIN);
     LL_TIM_GenerateEvent_BRK(TIM1);
-    LOG("Software error : ESTOP -> Engaged");
 }
 
 void PWM_ReArm()

@@ -2,6 +2,7 @@
 #include "Thermistor.h"
 #include "Logger.h"
 #include "ADC_Service.h"
+#include "ErrorHandler.h"
 
 #include <stdio.h>
 #include "qkernel.h"
@@ -40,18 +41,18 @@ void NTC_TaskCallback(qEvent_t e)
         isMeasurementPending = 1;
         return;
     }
-        
-    int16_t HeatSinkTemp_mC = Thermistor_GetHeatsinkTemp();
+    
+    uint16_t ntcVoltage = ADC_GetNtcVoltage();
+    int16_t HeatSinkTemp_mC = Thermistor_GetHeatsinkTemp(ntcVoltage);
     isMeasurementPending    = 0;
 
     if(HeatSinkTemp_mC < minTemp_mC || HeatSinkTemp_mC > maxTemp_mC)
     {
-        if(OnTemperatureOutOfRange != NULL)
-            OnTemperatureOutOfRange();
-
-        char errLog[60];
-        sprintf(errLog, "NTC : Err : Ht temp %d mC",HeatSinkTemp_mC);
-        LOG(errLog);
+        ErrorDetails_t details;
+        details.ntc.temperature_mC = HeatSinkTemp_mC;
+        details.ntc.min_mC         = minTemp_mC;
+        details.ntc.max_mC         = maxTemp_mC;
+        Error_Report(ERROR_EXTREME_TEMP, &details);
     }
 
     repetitions++;
@@ -86,11 +87,12 @@ void NTC_SendNotyfication()
     qTask_Notification_Send(&NTC_Task, NULL);
 }
 
-void NTC_SetOnTempOutOfRangeCallback(void (*callback)(void))
-{
-    if(callback != NULL)
-        OnTemperatureOutOfRange = callback;
-}
+// bool NTC_PollingCheckTemp()
+// {
+//     uint16_t measurement = ADC_ReadSingleChannelRaw(ADC_CHANNEL_NTC);
+//     int16_t  temp        = ADC_Ca
+
+// }
 
 
 

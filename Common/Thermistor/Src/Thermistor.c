@@ -1,14 +1,10 @@
 #include "Thermistor.h"
 #include "Thermistor_LUT.h"
 
-#include "ADC_Service.h"
-
 static const uint16_t maxVoltage = 3500;
 
-int16_t Thermistor_GetHeatsinkTemp()
+int16_t Thermistor_GetHeatsinkTemp(uint16_t voltageOnNTC)
 {   
-    uint16_t voltageOnNTC = ADC_GetNtcVoltage();
-
     if(voltageOnNTC == 0)
         return NTC_TOO_LOW_VOLTAGE;
 

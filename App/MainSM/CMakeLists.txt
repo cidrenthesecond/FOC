@@ -17,4 +17,5 @@ target_link_libraries(MainSM
         PWM_Driver
         LED_Task
         GPIO_Driver
+        ErrorHandler
 )

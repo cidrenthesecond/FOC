@@ -1,3 +1,4 @@
+add_subdirectory(LogResetReason)
 add_subdirectory(SpeedFeedback)
 add_subdirectory(SystemParameters)
 add_subdirectory(NTC_Task)
