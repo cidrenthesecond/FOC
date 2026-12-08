@@ -69,7 +69,10 @@ static int32_t CalculateVelocity(int16_t delta)
 
 static uint32_t CalculateAngleFromDelta(int16_t delta)
 {
-	total_pulses += (int32_t)delta;
+	if(Encoder_Switch_Direction)
+		total_pulses -= (int32_t)delta;
+	else
+		total_pulses += (int32_t)delta;
 
 	uint32_t ppr = Encoder_PulsesPerRevolution;
 	int32_t signed_rev = total_pulses % (int32_t)ppr;
@@ -79,9 +82,7 @@ static uint32_t CalculateAngleFromDelta(int16_t delta)
 	}
 
 	uint32_t counts_in_rev = (uint32_t)signed_rev;
-	uint32_t angle = (counts_in_rev * (uint32_t)FULL_ANGLE_DECY_DEGREES) / ppr;
-
-	return (Encoder_Switch_Direction) ? -angle : angle;
+	return (counts_in_rev * (uint32_t)FULL_ANGLE_DECY_DEGREES) / ppr;
 }
 
 void Encoder_AssignZero()
