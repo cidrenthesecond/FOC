@@ -22,20 +22,35 @@ typedef struct {
     float Ts;
 } SpeedRegulator_Params_t;
 
+typedef struct {
+    int32_t target_rpm;
+    int32_t ramp_rpm_s;
+} MotionProfile_t;
+
+#define DEFAULT_BENCH_PROFILE {\
+    .target_rpm = 200,         \
+    .ramp_rpm_s = 30           \
+}                              \
+
+static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
+
+
+
 static int32_t MotorSpeedSetpoint = 360;//rpm
-
-
 static PID*                                   speedRegulator;
 static SpeedRegulator_Params_t speedRegulator_Params = {
     .Ki = 1.0f,//1.0f,
     .Kp = 1.0f,
     .Ts = 1.0f/(float)SWITCHING_FREQUENCY
 };
+
 // filtr predkosci
 
-static WaveGen sinWave;
-static WaveGen cosWave;
-static int32_t lastRPM;
+static WaveGen  sinWave;
+static WaveGen  cosWave;
+static int32_t  rpmStep;
+static int32_t  lastRPM;
+
 
 static float Absolute_F(float x);
 
