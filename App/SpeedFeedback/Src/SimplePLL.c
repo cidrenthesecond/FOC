@@ -4,23 +4,35 @@
 
 #define SWITCHING_FREQUENCY (1000.0f)
 #define SAMPLING_TIME              (1.0f/SWITCHING_FREQUENCY)
+#define PI (3.14159265f)
 static float estimatedAngle;
 static float estimatedVelocity;
 static PID *regulator;
 
 static float DegreesToRadians(float angleInDegrees)
 {
-    return angleInDegrees*3.14f/180.0f;
+    return angleInDegrees*PI/180.0f;
 }
 
 static float RadiansToDegrees(float angleInRadians)
 {
-    return angleInRadians*180.0f/3.14f;
+    return angleInRadians*180.0f/PI;
 }
 
 static float SpeedToRPM(float speed)
 {
-    return speed * 60.0f / 6.28f;
+    return speed * 60.0f / (2.0f*PI);
+}
+
+static float WrapAngle(float angleInRadians)
+{
+    while(angleInRadians > 2.0f*PI)
+        angleInRadians -= 2.0f*PI;
+
+    while(angleInRadians < 0.0f)
+        angleInRadians += 2.0f*PI;
+
+    return angleInRadians;
 }
 
 void SimplePLL_Init()
@@ -40,7 +52,7 @@ void SimplePLL_Start()
     PID_Reset(regulator);
 }
 
-Speed_Feedback_t SimplePLL_GetFeedback(int16_t current_A, int16_t current_B, int16_t current_C)
+Speed_Feedback_t SimplePLL_GetFeedback(int16_t current_A, int16_t current_B)
 {
     //convert to amperes
     float a = current_A/1000.0f;
@@ -56,6 +68,7 @@ Speed_Feedback_t SimplePLL_GetFeedback(int16_t current_A, int16_t current_B, int
 
     estimatedVelocity = PID_Compute(regulator,error);
     estimatedAngle    += estimatedVelocity*SAMPLING_TIME;
+    estimatedAngle = WrapAngle(estimatedAngle);
 
     Speed_Feedback_t result = {
         .angle = (uint32_t)(RadiansToDegrees(estimatedAngle)*10.0f),
