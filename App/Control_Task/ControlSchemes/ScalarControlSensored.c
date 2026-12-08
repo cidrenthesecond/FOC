@@ -115,7 +115,8 @@ void ScalarControlSensored_Task()
 
     Speed_Feedback_t feedback = Encoder_GetFeedback();
 
-    float error = MotorSpeedSetpoint - (float)(-feedback.velocity);
+    float error = MotorSpeedSetpoint - (float)(feedback.velocity);
+
     float slip    = PID_Compute(speedRegulator, (float)error);
 
     float command          = slip + (float)MotorSpeedSetpoint;
@@ -141,7 +142,7 @@ void ScalarControlSensored_Task()
     lastRPM = feedback.velocity;
 
     ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
-    ITM->PORT[1].u32 = (uint32_t)-feedback.velocity;
+    ITM->PORT[1].u32 = (uint32_t)feedback.velocity;
     ITM->PORT[2].u32 = (uint32_t)feedback.angle;
 }
 

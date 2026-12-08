@@ -13,6 +13,8 @@ static const uint8_t  Encoder_Edges_Counted   	 = 2;
 static const uint8_t  Encoder_Channels_Counted	 = 2;
 static const uint32_t Measurement_Frequency      = 1000; //hz
 
+static uint8_t Encoder_Switch_Direction = 1;
+
 //CONFIG END
 
 static uint32_t Encoder_PulsesPerRevolution; 
@@ -60,12 +62,17 @@ static int32_t CalculateVelocity(int16_t delta)
     if (delta == 0)
         return 0;
 
-    return (int32_t)delta * (int32_t)Measurement_Factor;
+    int32_t velocity = (int32_t)delta * (int32_t)Measurement_Factor;
+
+	return (Encoder_Switch_Direction) ? -velocity : velocity;
 }
 
 static uint32_t CalculateAngleFromDelta(int16_t delta)
 {
-	total_pulses += (int32_t)delta;
+	if(Encoder_Switch_Direction)
+		total_pulses -= (int32_t)delta;
+	else
+		total_pulses += (int32_t)delta;
 
 	uint32_t ppr = Encoder_PulsesPerRevolution;
 	int32_t signed_rev = total_pulses % (int32_t)ppr;
@@ -78,10 +85,11 @@ static uint32_t CalculateAngleFromDelta(int16_t delta)
 	return (counts_in_rev * (uint32_t)FULL_ANGLE_DECY_DEGREES) / ppr;
 }
 
-// static void AssignNewIndexOffset()
-// {
-// 	index_offset = LL_TIM_GetCounter(ENCODER_TIMER);
-// }
+void Encoder_AssignZero()
+{
+	old_num_pulses =  LL_TIM_GetCounter(ENCODER_TIMER);
+	total_pulses       = 0;
+}
 
 void Encoder_Stop()
 {

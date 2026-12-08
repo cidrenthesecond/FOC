@@ -23,7 +23,7 @@ typedef struct {
 
 #define DEFAULT_BENCH_PROFILE { \
     .target_rpm = 300.0f,       \
-    .ramp_rpm_s = 30.0f         \
+    .ramp_rpm_s = -30.0f         \
 }                               \
 
 static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
@@ -110,7 +110,7 @@ void ScalarControl_Task()
     periodsSinceLastFrequencyChange++;
 
     ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
-    ITM->PORT[1].u32 = (uint32_t)-speedFeedback.velocity;
+    ITM->PORT[1].u32 = (uint32_t)speedFeedback.velocity;
     ITM->PORT[2].u32 = (uint32_t)speedFeedback.angle;
 }
 
