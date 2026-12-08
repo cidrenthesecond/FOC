@@ -8,7 +8,7 @@ enum {
     NTC_TOO_LOW_VOLTAGE  = INT16_MIN
 };
 
-int16_t Thermistor_GetHeatsinkTemp();
+int16_t Thermistor_GetHeatsinkTemp(uint16_t voltageOnNTC);
 
 
 #endif
