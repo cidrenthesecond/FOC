@@ -33,13 +33,37 @@ typedef struct {
 }                              \
 
 static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
+static MotionProfile_t brakingProfile = {
+    .target_rpm  = 0,
+    .ramp_rpm_s = 100
+};
 
+static float MotorSpeedSetpoint;//rpm
+static float setpointStep = 0;
+static MotionProfile_t *assignedMotionProfile;
 
+static void AssignMotionProfile(MotionProfile_t *profile)
+{
+    assignedMotionProfile = profile;
+    setpointStep                = (float)assignedMotionProfile->ramp_rpm_s / (float)SWITCHING_FREQUENCY;
+}
 
-static int32_t MotorSpeedSetpoint = 360;//rpm
+static void UpdateSetpoint()
+{
+    float targetRPM = (float)assignedMotionProfile->target_rpm;
+    float error = targetRPM - MotorSpeedSetpoint;
+
+    if(error > setpointStep)
+        MotorSpeedSetpoint += setpointStep;
+    else if(error < -setpointStep)
+        MotorSpeedSetpoint -= setpointStep;
+    else
+        MotorSpeedSetpoint = assignedMotionProfile->target_rpm;
+}
+
 static PID*                                   speedRegulator;
 static SpeedRegulator_Params_t speedRegulator_Params = {
-    .Ki = 1.0f,//1.0f,
+    .Ki = 1.0f,
     .Kp = 1.0f,
     .Ts = 1.0f/(float)SWITCHING_FREQUENCY
 };
@@ -81,15 +105,17 @@ void ScalarControlSensored_BeforeLaunch()
     WaveGen_Reset(sinWave);
     WaveGen_Reset(cosWave);
     ADC_PrepareForControlLoop();
-    MotorSpeedSetpoint = 150;
+    AssignMotionProfile(&motionProfile);
+    MotorSpeedSetpoint = 0.0f;
 }
 
 void ScalarControlSensored_Task()
 {
+    UpdateSetpoint();
 
     Speed_Feedback_t feedback = Encoder_GetFeedback();
 
-    int32_t error = MotorSpeedSetpoint - (-feedback.velocity);
+    float error = MotorSpeedSetpoint - (float)(-feedback.velocity);
     float slip    = PID_Compute(speedRegulator, (float)error);
 
     float command          = slip + (float)MotorSpeedSetpoint;
@@ -122,9 +148,9 @@ void ScalarControlSensored_Task()
 void ScalarControlSensored_ApplyBrake(bool enabled)
 {
     if(enabled)
-        MotorSpeedSetpoint = 0;
+        AssignMotionProfile(&brakingProfile);
     else
-        MotorSpeedSetpoint = 150;
+        AssignMotionProfile(&motionProfile);
 }
 
 bool ScalarControlSensored_IsBrakingComplete()
