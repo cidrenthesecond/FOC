@@ -105,7 +105,7 @@ SystemInitStatus_t System_Init()
                 break;
             }
             ErrorHandler_AttachOCP();
-            ADC_Set_OCP_Threshold(2000);
+            ADC_Set_OCP_Threshold(3000);
                 
             LOG("[ADC] : Init");
             result = ProceedInitialisation();

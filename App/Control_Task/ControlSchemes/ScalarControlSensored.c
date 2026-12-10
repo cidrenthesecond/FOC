@@ -15,6 +15,7 @@
 
 #define SWITCHING_FREQUENCY 1000
 #define POLE_PAIRS 1.0f
+#define SCALER              0.8165f
 
 typedef struct {
     float Ki;
@@ -72,7 +73,6 @@ static SpeedRegulator_Params_t speedRegulator_Params = {
 
 static WaveGen  sinWave;
 static WaveGen  cosWave;
-static int32_t  rpmStep;
 static int32_t  lastRPM;
 
 
@@ -91,7 +91,7 @@ void ScalarControlSensored_Init()
     PID_SetKp(speedRegulator, speedRegulator_Params.Kp);
     PID_SetKi(speedRegulator, speedRegulator_Params.Ki);
     PID_SetTs(speedRegulator, speedRegulator_Params.Ts);
-    //PID_SetSaturation(speedRegulator, 160.0f*2.5f);
+    PID_SetSaturation(speedRegulator, 180.0f*1.5f);
 
     ADC_PrepareForControlLoop();
 }
@@ -121,7 +121,7 @@ void ScalarControlSensored_Task()
 
     float command          = slip + (float)MotorSpeedSetpoint;
     float frequencySet     = (command * POLE_PAIRS)/60.0f;//RPM to hz
-    float voltageMagnitude = ScalarProfile_GetVoltage(Absolute_F(frequencySet));
+    float voltageMagnitude = SCALER * ScalarProfile_GetVoltage(Absolute_F(frequencySet));
     WaveGen_SetFrequency(sinWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
     WaveGen_SetFrequency(cosWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
 

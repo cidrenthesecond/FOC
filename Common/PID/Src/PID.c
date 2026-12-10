@@ -40,17 +40,17 @@ void PID_Destroy(PID *this)
 
 void PID_Init(PID *this)
 {
-    this -> Kp = 1;
-    this -> Ki = 0;
-    this -> Kd = 0;
+    this -> Kp = 1.0f;
+    this -> Ki = 0.0f;
+    this -> Kd = 0.0f;
     this -> Ts = 0.1f;
-    this -> integral = 0;
+    this -> integral = 0.0f;
     this -> previousError = 0.0f;
     this -> isSaturationUsed = SATURATION_NOT_USED;
-    this -> saturation = -1;
-    this -> saturationSign = 0;
-    this -> windupGain = 1.0;
-    this -> windupCorrection = 0.0;
+    this -> saturation = -1.0f;
+    this -> saturationSign = 0.0f;
+    this -> windupGain = 1.0f;
+    this -> windupCorrection = 0.0f;
 
 }
 
@@ -65,22 +65,45 @@ void PID_Reset(PID *this)
 float PID_Compute(PID *this,float error)
 {   
     float proportionalPart = error*(this->Kp);
+
     float derivativePart = (this -> Kd) * (error - (this->previousError)) / (this -> Ts);
 
-    if(this -> isSaturationUsed)
-        this -> integral = (error - (this->windupCorrection))*(this -> Ki)*(this -> Ts);
+    // Kandydat na nową wartość całki
+    float integralCandidate = this->integral + this->Ki * this->Ts * error;
+        
+
+    // if(this -> isSaturationUsed)
+    //     this -> integral += (error - (this->windupCorrection))*(this -> Ki)*(this -> Ts);
+    // else
+    //     (this -> integral) += error*(this -> Ki)*(this -> Ts);
+
+
+    //float sum = proportionalPart + (this ->integral) + derivativePart;
+
+        // Wyjście przed saturacją
+    float unsaturatedOutput = proportionalPart + integralCandidate + derivativePart;
+        
+
+    float output = LimitOutput(this,unsaturatedOutput);
+
+    // CalculateWindupCorrection(this,sum,result);
+
+        // Anti-windup: back-calculation
+    if (this->isSaturationUsed)
+    {
+        this->integral =
+            integralCandidate
+            + this->Ts * this->windupGain
+            * (output - unsaturatedOutput);
+    }
     else
-        (this -> integral) += error*(this -> Ki)*(this -> Ts);
+    {
+        this->integral = integralCandidate;
+    }
 
-
-    float sum = proportionalPart + (this ->integral) + derivativePart;
-
-    float result = LimitOutput(this,sum);
-
-    CalculateWindupCorrection(this,sum,result);
     this -> previousError = error;
 
-    return result;
+    return output;
 }
 
 static inline float LimitOutput(PID *this,float PID_output)

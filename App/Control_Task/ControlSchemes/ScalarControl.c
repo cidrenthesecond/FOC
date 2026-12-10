@@ -15,6 +15,7 @@
 
 #define SWITCHING_FREQUENCY 1000.0f
 #define FREQUENCY_TOLERANCE 0.001f
+#define SCALER              0.8165f
 
 typedef struct {
     float target_rpm; //niekoniecznie rpm  to silnik asynchroniczny!!!
@@ -23,7 +24,7 @@ typedef struct {
 
 #define DEFAULT_BENCH_PROFILE { \
     .target_rpm = 300.0f,       \
-    .ramp_rpm_s = -30.0f         \
+    .ramp_rpm_s = 30.0f         \
 }                               \
 
 static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
@@ -88,7 +89,7 @@ void ScalarControl_Task()
         periodsSinceLastFrequencyChange = 0;
     }
 
-    float voltageMagnitude = ScalarProfile_GetVoltage(Absolute_F(CurrentFrequency)); //In need of phase RMS to line Amplitude
+    float voltageMagnitude = SCALER *ScalarProfile_GetVoltage(Absolute_F(CurrentFrequency)); //In need of phase RMS to line Amplitude
     VoltageVector_t vector = GetVoltageVector(WaveGen_Get(sin_wave),WaveGen_Get(cos_wave),voltageMagnitude);
 
     Analog_Feedback_t measurements;
