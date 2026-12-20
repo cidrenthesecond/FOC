@@ -1,4 +1,5 @@
 #include "SpeedFeedback.h"
+#include "Moving_Avarage_Filter.h"
 #include "PulseCountVelocity_static.h"
 #include "bsp.h"
 #include "stm32h5xx_ll_tim.h"
@@ -6,6 +7,7 @@
 #include <stdint.h>
 
 #define FULL_ANGLE_DECY_DEGREES 3600u
+#define FILTER_KERNEL 4
 
 //CONFIG START
 static const uint16_t Encoder_Poles           	 = 1000; //4000
@@ -24,10 +26,10 @@ static int32_t total_pulses;
 // static volatile uint16_t index_offset;
 
 static int32_t CalculateVelocity(int16_t delta);
-//static uint32_t CalculateAngle(uint16_t num_pulses);
 static uint32_t CalculateAngleFromDelta(int16_t delta);
 
-//static void AssignNewIndexOffset();
+static MovingAvarage speedFilter;
+static uint8_t filterIsInit = 0;
 
 void Encoder_Start()
 {
@@ -39,7 +41,12 @@ void Encoder_Start()
 
 	GPIO_Enable_Encoder_PWR();
 	GPIO_Enable_Translator();
-	//GPIO_Set_Encoder_Index_Callback(AssignNewIndexOffset);
+	if(!filterIsInit)
+	{
+		speedFilter = MovingAvarage_Init(FILTER_KERNEL);
+		filterIsInit = 1;
+	}
+	MovingAvarage_Reset(speedFilter);
 	MUX_Select_Encoder_Source(DIFERENTIAL);
 	LL_TIM_SetCounter(ENCODER_TIMER, 0);
 	LL_TIM_EnableCounter(ENCODER_TIMER);
@@ -52,6 +59,7 @@ Speed_Feedback_t Encoder_GetFeedback()
 
 	Speed_Feedback_t result;
 	result.velocity = CalculateVelocity(delta);
+	result.velocity = MovingAvarage_Filter(speedFilter, result.velocity);
 	result.angle    = CalculateAngleFromDelta(delta);
 	old_num_pulses = num_pulses;
 	return result;

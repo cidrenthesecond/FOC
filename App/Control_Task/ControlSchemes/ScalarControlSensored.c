@@ -33,11 +33,23 @@ typedef struct {
     .ramp_rpm_s = 30           \
 }                              \
 
-static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
-static MotionProfile_t brakingProfile = {
-    .target_rpm  = 0,
-    .ramp_rpm_s = 100
-};
+#define DEFAULT_MAINS_PROFILE {\
+    .target_rpm = 2860,        \
+    .ramp_rpm_s = 400          \
+}                              \
+
+#define DEFAULT_BENCH_BRAKING_PROFILE { \
+    .target_rpm  = 0,                   \
+    .ramp_rpm_s = 100                   \
+}                                       \
+
+#define DEFAULT_MAINS_BRAKING_PROFILE {\
+    .target_rpm = 0,                   \
+    .ramp_rpm_s = 1000                 \
+}                                      \
+
+static MotionProfile_t motionProfile  = DEFAULT_BENCH_PROFILE;
+static MotionProfile_t brakingProfile = DEFAULT_MAINS_BRAKING_PROFILE; 
 
 static float MotorSpeedSetpoint;//rpm
 static float setpointStep = 0;
@@ -62,10 +74,11 @@ static void UpdateSetpoint()
         MotorSpeedSetpoint = assignedMotionProfile->target_rpm;
 }
 
-static PID*                                   speedRegulator;
+static PID* speedRegulator;
+
 static SpeedRegulator_Params_t speedRegulator_Params = {
-    .Ki = 1.0f,
-    .Kp = 1.0f,
+    .Ki = 1.0f,//1.0f
+    .Kp = 1.0f,//1.0f
     .Ts = 1.0f/(float)SWITCHING_FREQUENCY
 };
 
@@ -91,7 +104,7 @@ void ScalarControlSensored_Init()
     PID_SetKp(speedRegulator, speedRegulator_Params.Kp);
     PID_SetKi(speedRegulator, speedRegulator_Params.Ki);
     PID_SetTs(speedRegulator, speedRegulator_Params.Ts);
-    PID_SetSaturation(speedRegulator, 180.0f*1.5f);
+    PID_SetSaturation(speedRegulator, 180.0f);
 
     ADC_PrepareForControlLoop();
 }
@@ -127,8 +140,8 @@ void ScalarControlSensored_Task()
 
     VoltageVector_t vector = GetVoltageVector(WaveGen_Get(sinWave),WaveGen_Get(cosWave),voltageMagnitude);
 
-    while(!ADC_IsFeedbackReady())
-        ;
+    // while(!ADC_IsFeedbackReady())
+    //     ;
 
     Analog_Feedback_t measurements = ADC_GetAnalogFeedback();
 
@@ -143,7 +156,7 @@ void ScalarControlSensored_Task()
 
     ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
     ITM->PORT[1].u32 = (uint32_t)feedback.velocity;
-    ITM->PORT[2].u32 = (uint32_t)feedback.angle;
+    ITM->PORT[2].u32 = (uint32_t)MotorSpeedSetpoint;
 }
 
 void ScalarControlSensored_ApplyBrake(bool enabled)
@@ -152,6 +165,11 @@ void ScalarControlSensored_ApplyBrake(bool enabled)
         AssignMotionProfile(&brakingProfile);
     else
         AssignMotionProfile(&motionProfile);
+}
+
+void ScalarControlSensored_SetSetpoint(float target)
+{
+    motionProfile.target_rpm = (int32_t)target;
 }
 
 bool ScalarControlSensored_IsBrakingComplete()

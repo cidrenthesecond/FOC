@@ -1,5 +1,4 @@
-#BRAKE
-1. on brake disable pwm counter
+
 
 #scalar Control
 1. dodac default config (switching frequency)

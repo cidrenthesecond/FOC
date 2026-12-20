@@ -11,6 +11,7 @@
 #include "ControlUtility.h"
 #include "PulseCountVelocity_static.h"
 #include "stm32h5xx.h"
+#include <stdint.h>
 #include <stdio.h>
 
 #define SWITCHING_FREQUENCY 1000.0f
@@ -26,13 +27,24 @@ typedef struct {
     .target_rpm = 300.0f,       \
     .ramp_rpm_s = 30.0f         \
 }                               \
+#define DEFAULT_BENCH_BRAKING_PROFILE { \
+    .target_rpm = 0.0f,                 \
+    .ramp_rpm_s = 100.0f                \
+};                                      \
 
-static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
-static MotionProfile_t brakingProfile = {
-    .target_rpm = 0.0f,
-    .ramp_rpm_s = 100.0f
-};
+#define DEFAULT_MAINS_PROFILE { \
+    .target_rpm = 3000.0f,      \
+    .ramp_rpm_s = 300.0f        \
+}                               \
 
+#define DEFAULT_MAINS_BRAKING_PROFILE { \
+    .target_rpm = 0.0f,                 \
+    .ramp_rpm_s = 1000.0f               \
+}                                       \
+
+
+static MotionProfile_t motionProfile  = DEFAULT_MAINS_PROFILE;
+static MotionProfile_t brakingProfile = DEFAULT_MAINS_BRAKING_PROFILE;
 static WaveGen sin_wave;
 static WaveGen cos_wave;
 static float CurrentFrequency;
@@ -52,7 +64,7 @@ void ScalarControl_Init()
 {
     sin_wave = WaveGen_Create(&SINE);
     cos_wave = WaveGen_Create(&COSINE);
-    ScalarProfile_Init(230.0f, 0.0f, 50.0f,  0.0f);
+    ScalarProfile_Init(230.0f, 50.0f*0.05f, 50.0f,  50.0f*0.05f);
     ADC_PrepareForControlLoop();
 }
 
@@ -101,7 +113,7 @@ void ScalarControl_Task()
         LOG("ADC : Err : NoData");
     }
 
-    Duty_t dutyCycles = SPWM(vector.alpha,vector.beta,(float)measurements.DcBus/1000.0f);
+    Duty_t dutyCycles = SVPWM(vector.alpha,vector.beta,(float)measurements.DcBus/1000.0f);
 
     if(CurrentFrequency < 0)
         dutyCycles = SwapPhases(dutyCycles);
@@ -112,7 +124,7 @@ void ScalarControl_Task()
 
     ITM->PORT[0].u32 = (uint32_t)measurements.Currents.Current_A;
     ITM->PORT[1].u32 = (uint32_t)speedFeedback.velocity;
-    ITM->PORT[2].u32 = (uint32_t)speedFeedback.angle;
+    ITM->PORT[2].u32 = (uint32_t)(CurrentFrequency * 50.0f);
 }
 
 void ScalarControl_ApplyBrake(bool enabled)
@@ -163,7 +175,7 @@ static void CalculateMotionProfileParams(MotionProfile_t profile,Drive_Parameter
 {
     (void)motorParams; // workaround for now we need to include poles
     periodsToChangeFrequency = 1;
-    setpointFrequency = profile.target_rpm/(float)driveParams.mainsFrequency; //5.0f; // target_rpm/mainsFrequency //ale slip jeszcze trzeba pamietac i poles silnika
+    setpointFrequency = profile.target_rpm/60.0f; // multiply by poles
     FrequencyStep     = profile.ramp_rpm_s*periodsToChangeFrequency/(float)driveParams.mainsFrequency/(float)driveParams.switchingFrequency; // dodac poles silnika
     // ramp_rpm_s*poles*periodstochangeFrueqncy/mainsFrequency/switchingFrequency
 }

@@ -8,6 +8,7 @@
 #include "Thermistor.h"
 #include "PWM_Driver.h"
 #include "ScalarControl.h"
+#include "ScalarControlSensored.h"
 #include "MainSM.h"
 
 void ADC_Measure(int argc, char *argv[])
@@ -143,8 +144,21 @@ void ScalarControl_ChangeSetPoint(int argc, char*argv[])
 
     float argument = strtof(argv[0], NULL);
 
-    if(argument > 6.0f || argument < -6.0f)
+    if(argument > 70.0f || argument < -70.0f)
         return;
 
     ScalarControl_SetSetpoint(argument);
+}
+
+void ScalarControlSensored_ChangeSetPoint(int argc, char*argv[])
+{
+    if(argc != 1 || argv == NULL)
+        return;
+
+    float argument = strtof(argv[0], NULL);
+
+    if(argument > 3000.0f || argument < -3000.0f)
+        return;
+
+    ScalarControlSensored_SetSetpoint(argument);
 }

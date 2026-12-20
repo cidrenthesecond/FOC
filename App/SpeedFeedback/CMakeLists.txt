@@ -13,5 +13,6 @@ target_link_libraries(SpeedFeedback
     PRIVATE
         GPIO_Driver
         stm32cubemx
+        DSP
 )
 

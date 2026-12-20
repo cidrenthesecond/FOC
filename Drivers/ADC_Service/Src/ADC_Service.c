@@ -18,7 +18,7 @@ static const uint32_t adc_channel_map[5] =
 #define ADC_VREF_MV               3300
 #define BUS_VOLTAGE_DIVIDER_RATIO 126
 #define ADC_OFFSET_SAMPLES_COUNT  50U
-#define FILTER_KERNEL             3
+#define FILTER_KERNEL             4
 #define ADC_OFFSET_TOP_MARGAIN    2200u
 #define ADC_OFFSET_BOTTOM_MARGAIN 2000u
 
