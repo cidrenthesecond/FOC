@@ -14,12 +14,9 @@ typedef struct {
 
 static Currents_Setpoint_t currentSetpoint;
 
-static PID current_d_regulator;
-static PID current_q_regulator;
+static PID* current_d_regulator;
+static PID* current_q_regulator;
 //PIDs parameters
-
-static Speed_Feedback_Strategy_t speedMeasurementStrategy;
-
 
 void FOCdq_Init()
 {
