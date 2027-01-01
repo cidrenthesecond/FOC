@@ -106,6 +106,8 @@ float PID_Compute(PID *this,float error)
     return output;
 }
 
+
+
 static inline float LimitOutput(PID *this,float PID_output)
 {
     if(!(this->isSaturationUsed))
@@ -125,6 +127,22 @@ static inline void CalculateWindupCorrection(PID *this,float PID_output,float sa
     this -> windupCorrection = (PID_output - saturationOutput)*(this -> windupGain);
 }
 
+void PID_SetParameters(PID *this,const PID_Parameters_t *params)
+{
+    if(!this)
+        return;
+
+    this->Kp         = params->Kp;
+    this->Ki         = params->Ki;
+    this->Kd         = params->Kd;
+    this->Ts         = params->Ts;
+    this->saturation = params->saturation;
+    
+    if(this->saturation == 0.0f)
+        this->isSaturationUsed = 0;
+    else
+        this->isSaturationUsed = 1;
+}
 //----------------------------
 //SETERS and GETERS
 //----------------------------
