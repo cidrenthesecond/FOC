@@ -17,17 +17,13 @@
 #define FREQUENCY_TOLERANCE 0.001f
 #define SCALER              0.8165f
 
-typedef struct {
-    float target_rpm; //niekoniecznie rpm  to silnik asynchroniczny!!!
-    float ramp_rpm_s; 
-} MotionProfile_t;
-
 #define DEFAULT_BENCH_PROFILE { \
     .target_rpm = 300.0f,       \
     .ramp_rpm_s = 30.0f         \
 }                               \
 
-static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
+static MotionRamp_t motionRamp;
+static MotionProfile_t normalProfile = DEFAULT_BENCH_PROFILE;
 static MotionProfile_t brakingProfile = {
     .target_rpm = 0.0f,
     .ramp_rpm_s = 100.0f
@@ -36,20 +32,14 @@ static MotionProfile_t brakingProfile = {
 static WaveGen sin_wave;
 static WaveGen cos_wave;
 static float CurrentFrequency;
-static uint32_t periodsSinceLastFrequencyChange;
+static uint8_t isBraking;
 
-static float    FrequencyStep;            // ramp_rpm_s*poles*periodstochangeFrueqncy/mainsFrequency/switchingFrequency
-static uint32_t periodsToChangeFrequency; // equal to 1 next update now stays as is because its easier to understand
-static float    setpointFrequency = 5.0f; // target_rpm/mainsFrequency //ale slip jeszcze trzeba pamietac i poles silnika
-
-static bool IsSetPointReached();
-static float Absolute_F(float x);
-
+static void UpdateFrequency(void);
 static uint8_t TimeoutAnalogFeedback();
-static void    CalculateMotionProfileParams(MotionProfile_t profile,Drive_Parameters_t driveParams, Motor_params_t motorParams);
 
 void ScalarControl_Init()
 {
+    MotionRamp_Init(&motionRamp, &normalProfile, SWITCHING_FREQUENCY);
     sin_wave = WaveGen_Create(&SINE);
     cos_wave = WaveGen_Create(&COSINE);
     ScalarProfile_Init(230.0f, 0.0f, 50.0f,  0.0f);
@@ -60,7 +50,8 @@ void ScalarControl_BeforeLaunch()
 {
     CurrentFrequency = 0.0f;
     periodsSinceLastFrequencyChange = 0;
-    CalculateMotionProfileParams(motionProfile, GetDriveParameters(), GetMotorParameters());
+    MotionRamp_Reset(&motionRamp);
+    MotionRamp_ApplyProfile(&motionRamp, &normalProfile, SWITCHING_FREQUENCY);
     WaveGen_Reset(sin_wave);
     WaveGen_Reset(cos_wave);
     WaveGen_SetFrequency(sin_wave, CurrentFrequency, SWITCHING_FREQUENCY);
@@ -73,23 +64,9 @@ void ScalarControl_Task()
 {   
     Speed_Feedback_t speedFeedback = Encoder_GetFeedback();
 
-    float error = setpointFrequency - CurrentFrequency;
+    UpdateFrequency();
 
-    if(!IsSetPointReached() && periodsSinceLastFrequencyChange >= periodsToChangeFrequency)
-    {
-        if(error > FrequencyStep)
-            CurrentFrequency += FrequencyStep;
-        else if (error < -FrequencyStep)
-            CurrentFrequency -= FrequencyStep;
-        else
-            CurrentFrequency = setpointFrequency;
-
-        WaveGen_SetFrequency(sin_wave,Absolute_F(CurrentFrequency),SWITCHING_FREQUENCY);
-        WaveGen_SetFrequency(cos_wave,Absolute_F(CurrentFrequency),SWITCHING_FREQUENCY);
-        periodsSinceLastFrequencyChange = 0;
-    }
-
-    float voltageMagnitude = SCALER *ScalarProfile_GetVoltage(Absolute_F(CurrentFrequency)); //In need of phase RMS to line Amplitude
+    float voltageMagnitude = SCALER *ScalarProfile_GetVoltage(Absolute_F(CurrentFrequency));
     VoltageVector_t vector = GetVoltageVector(WaveGen_Get(sin_wave),WaveGen_Get(cos_wave),voltageMagnitude);
 
     Analog_Feedback_t measurements;
@@ -117,17 +94,27 @@ void ScalarControl_Task()
 
 void ScalarControl_ApplyBrake(bool enabled)
 {
-    MotionProfile_t profileToApply;
-
-    if(enabled) profileToApply = brakingProfile;
-    else        profileToApply = motionProfile;
-
-    CalculateMotionProfileParams(profileToApply, GetDriveParameters(), GetMotorParameters());
+    if (enabled)
+    {
+        MotionRamp_ApplyProfile(&motionRamp,&brakingProfile,SWITCHING_FREQUENCY);
+        isBraking = 1;
+    }    
+    else
+    {
+        MotionRamp_ApplyProfile(&motionRamp,&normalProfile, SWITCHING_FREQUENCY);
+        isBraking = 0;
+    }
+        
 }
 
 bool ScalarControl_IsStopComplete(void)
 {
-    return IsSetPointReached() && setpointFrequency == 0.0f;
+    return if(fabsf(motionRamp.profile.target_rpm - motionRamp.current_rpm) <= RPM_TOLERANCE
+                && motionRamp.profile.target_rpm == 0.0f)
+            {
+                isBraking = 0;
+                return true;
+            };
 }
 
 static uint8_t TimeoutAnalogFeedback()
@@ -145,28 +132,21 @@ static uint8_t TimeoutAnalogFeedback()
 
 void ScalarControl_SetSetpoint(float target)
 {
-    setpointFrequency = target;
+    normalProfile.target_rpm = target;
+    
+    if(!isBraking) MotionRamp_ApplyProfile(*motionRamp, &normalProfile, SWITCHING_FREQUENCY);
 }
 
-static bool IsSetPointReached()
+static void UpdateFrequency(void)
 {
-    return Absolute_F(setpointFrequency - CurrentFrequency) <= FREQUENCY_TOLERANCE;
-}
+    MotionRamp_Update(&motionRamp);
 
-static float Absolute_F(float x)
-{
-    if(x >= 0.0f) return x;
-    else          return -x;    
-}
+    float targetFrequency = RpmToElectricalFrequency(MotionRamp_GetCurrentRpm(&motionRamp),motorPolePairs);
 
-static void CalculateMotionProfileParams(MotionProfile_t profile,Drive_Parameters_t driveParams, Motor_params_t motorParams)
-{
-    (void)motorParams; // workaround for now we need to include poles
-    periodsToChangeFrequency = 1;
-    setpointFrequency = profile.target_rpm/(float)driveParams.mainsFrequency; //5.0f; // target_rpm/mainsFrequency //ale slip jeszcze trzeba pamietac i poles silnika
-    FrequencyStep     = profile.ramp_rpm_s*periodsToChangeFrequency/(float)driveParams.mainsFrequency/(float)driveParams.switchingFrequency; // dodac poles silnika
-    // ramp_rpm_s*poles*periodstochangeFrueqncy/mainsFrequency/switchingFrequency
-}
+    CurrentFrequency = targetFrequency;
 
+    WaveGen_SetFrequency(sin_wave,AbsoluteFloat(CurrentFrequency),SWITCHING_FREQUENCY);
+    WaveGen_SetFrequency(cos_wave,AbsoluteFloat(CurrentFrequency),SWITCHING_FREQUENCY);
+}
 
 

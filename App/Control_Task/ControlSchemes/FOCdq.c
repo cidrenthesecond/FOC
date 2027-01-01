@@ -67,7 +67,7 @@ void FOCdq_Task()
 
     Duty_t duty = SPWM(currentCommandAlpha,currentCommandBeta,analogFeedback.DcBus);
 
-    //if qsetpoint < 0 swap phases??
+    //if qsetpoint < 0 swap phases?? odpowiedz: nie bo to za nas transformata
 
     PWM_SetDuty(duty.duty_a,duty.duty_b,duty.duty_c);
 }

@@ -33,7 +33,8 @@ typedef struct {
     .ramp_rpm_s = 30           \
 }                              \
 
-static MotionProfile_t motionProfile = DEFAULT_BENCH_PROFILE;
+static MotionRamp_t motionRamp;
+static MotionProfile_t normalProfile = DEFAULT_BENCH_PROFILE;
 static MotionProfile_t brakingProfile = {
     .target_rpm  = 0,
     .ramp_rpm_s = 100
@@ -41,35 +42,12 @@ static MotionProfile_t brakingProfile = {
 
 static float MotorSpeedSetpoint;//rpm
 static float setpointStep = 0;
-static MotionProfile_t *assignedMotionProfile;
-
-static void AssignMotionProfile(MotionProfile_t *profile)
-{
-    assignedMotionProfile = profile;
-    setpointStep                = (float)assignedMotionProfile->ramp_rpm_s / (float)SWITCHING_FREQUENCY;
-}
-
-static void UpdateSetpoint()
-{
-    float targetRPM = (float)assignedMotionProfile->target_rpm;
-    float error = targetRPM - MotorSpeedSetpoint;
-
-    if(error > setpointStep)
-        MotorSpeedSetpoint += setpointStep;
-    else if(error < -setpointStep)
-        MotorSpeedSetpoint -= setpointStep;
-    else
-        MotorSpeedSetpoint = assignedMotionProfile->target_rpm;
-}
-
-static PID*                                   speedRegulator;
+static PID*  speedRegulator;
 static SpeedRegulator_Params_t speedRegulator_Params = {
     .Ki = 1.0f,
     .Kp = 1.0f,
     .Ts = 1.0f/(float)SWITCHING_FREQUENCY
 };
-
-// filtr predkosci
 
 static WaveGen  sinWave;
 static WaveGen  cosWave;
@@ -80,6 +58,7 @@ static float Absolute_F(float x);
 
 void ScalarControlSensored_Init()
 {
+    MotionRamp_Init(&motionRamp,&normalProfile,SWITCHING_FREQUENCY);
     sinWave = WaveGen_Create(&SINE);
     cosWave = WaveGen_Create(&COSINE);
     WaveGen_SetFrequency(sinWave, 0.0f, SWITCHING_FREQUENCY);
@@ -99,14 +78,15 @@ void ScalarControlSensored_Init()
 void ScalarControlSensored_BeforeLaunch()
 {   
     PID_Reset(speedRegulator);
-    Encoder_Start();
-    //PID_parameters attach
-    PID_Reset(speedRegulator);
+    //PID parameters attach
+
+    MotionRamp_ApplyProfile(&motionRamp, &normalProfile, SWITCHING_FREQUENCY);
+    MotionRamp_Reset(&motionRamp);
     WaveGen_Reset(sinWave);
     WaveGen_Reset(cosWave);
     ADC_PrepareForControlLoop();
-    AssignMotionProfile(&motionProfile);
     MotorSpeedSetpoint = 0.0f;
+    Encoder_Start();
 }
 
 void ScalarControlSensored_Task()
@@ -115,13 +95,14 @@ void ScalarControlSensored_Task()
 
     Speed_Feedback_t feedback = Encoder_GetFeedback();
 
-    float error = MotorSpeedSetpoint - (float)(feedback.velocity);
+    float setpointRpm = MotionRamp_GetCurrentRpm(&motionRamp);
+    float speedError = setpointRpm - (float)(feedback.velocity);
 
     float slip    = PID_Compute(speedRegulator, (float)error);
 
-    float command          = slip + (float)MotorSpeedSetpoint;
-    float frequencySet     = (command * POLE_PAIRS)/60.0f;//RPM to hz
-    float voltageMagnitude = SCALER * ScalarProfile_GetVoltage(Absolute_F(frequencySet));
+    float commandRpm       = slip + setpointRpm;
+    float frequencySet     = RpmToElectricalFrequency(commandRpm, 1.0f);
+    float voltageMagnitude = SCALER * ScalarProfile_GetVoltage(fabsf(frequencySet));
     WaveGen_SetFrequency(sinWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
     WaveGen_SetFrequency(cosWave, Absolute_F(frequencySet), SWITCHING_FREQUENCY);
 
@@ -149,20 +130,12 @@ void ScalarControlSensored_Task()
 void ScalarControlSensored_ApplyBrake(bool enabled)
 {
     if(enabled)
-        AssignMotionProfile(&brakingProfile);
+        MotionRamp_ApplyProfile(&motionRampn, &brakingProfile, SWITCHING_FREQUENCY);
     else
-        AssignMotionProfile(&motionProfile);
+        MotionRamp_ApplyProfile(&motionRampo, &normalProfile, SWITCHING_FREQUENCY);
 }
 
 bool ScalarControlSensored_IsBrakingComplete()
 {
-    return MotorSpeedSetpoint == 0.0f && lastRPM == 0;
-}
-
-static float Absolute_F(float x)
-{
-    if(x >= 0.0f)
-        return x;
-    else
-        return -x;
+    return MotionRamp_GetCurrentRpm(&motionRamp) == 0.0f && lastRPM == 0;
 }
