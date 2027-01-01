@@ -32,6 +32,7 @@ static uint8_t   isStrategySet = 0;
 static uint8_t   isBraking     = 0;
 static qTask_t   Control_Task;
 static qSTimer_t BrakingTimeout;
+static void (*BreakingCompleteCallback)(void);
 
 void Control_TaskInit()
 {
@@ -68,11 +69,11 @@ void Control_Task_Callback(qEvent_t e)
 
     if(isBraking && activeStrategy.stopComplete())
     {
-        Main_NotifyStopComplete();
+        if(BreakingCompleteCallback)
+            BreakingCompleteCallback();
+
         isBraking = 0;
     }
-    // if(isBraking && qSTimer_Expired(&BrakingTimeout))
-    //     Main_RequestIDLE();
 }
 
 void Control_Task_SetStrategy(const ControlStrategy_t *strategy)
@@ -121,4 +122,12 @@ void Control_Task_CancelBrake()
 static void Control_Task_Notify(void)
 {
     qTask_Notification_Send(&Control_Task, NULL);
+}
+
+void Control_SetBrakingCompleteCallback(void (*callback)(void))
+{
+    if(!callback)
+        return;
+
+    BreakingCompleteCallback = callback;
 }

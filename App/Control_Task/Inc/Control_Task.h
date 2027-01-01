@@ -23,7 +23,7 @@ void Control_Task_BeginBrake();
 void Control_Task_CancelBrake();
 void Control_Task_SetStrategy(const ControlStrategy_t *strategy);
 void Control_Task_SetActive(bool set);
-
+void Control_SetBrakingCompleteCallback(void (*callback)(void));
 
 
 #endif

@@ -74,6 +74,7 @@ void Enter_MainStateMachine()
     ErrorHandler_Init();
     ErrorHandler_SetErrorNotify(Main_RequestERROR);
     GPIO_Set_ErrorFixed_Callback(ErrorHandler_NotifyErrorClear);
+    Control_SetBrakingCompleteCallback(Main_NotifyStopComplete);
 
     LED_Task_Init(&RUN_LED_Task, &RUN_LED_Interface, 1000);
     //GPIO_Set_ErrorFixed_Callback(Main_RequestErrorReset);
